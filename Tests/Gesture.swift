@@ -1,0 +1,118 @@
+
+// Exercises the production event handler without installing a global monitor,
+// opening the microphone, posting system events or using a real user's editor.
+extension Controller {
+    func checkGesture() {
+        status = NSStatusBar.system.statusItem(withLength:NSStatusItem.variableLength)
+        let pad = NSView(frame:NSRect(x:0,y:0,width:300,height:120))
+        window = NSWindow(contentRect:pad.frame,styleMask:[.titled],backing:.buffered,defer:false)
+        window.contentView = pad
+        window.level = .floating
+        window.center()
+        window.orderFrontRegardless()
+        m.padView = pad
+        let inside = cocoaPoint(window.convertPoint(toScreen:CGPoint(x:100,y:50)))
+        let outside = CGPoint(x:inside.x+400,y:inside.y)
+        func mouse(_ kind:CGEventType, _ point:CGPoint) {
+            let e = CGEvent(mouseEventSource:nil,mouseType:kind,mouseCursorPosition:point,mouseButton:.left)!
+            e.flags = []
+            precondition(self.handle(kind,e))
+        }
+        func escape() {
+            let e = CGEvent(keyboardEventSource:nil,virtualKey:53,keyDown:true)!
+            precondition(!self.handle(.keyDown,e))
+        }
+        let sample = String(repeating:"Complete transcript. ",count:12)
+        capture = true
+        value = sample
+        mouse(.leftMouseUp,inside)
+        precondition(released && !pending && m.recent.isEmpty)
+        DispatchQueue.main.asyncAfter(deadline:.now()+0.15) { [self] in
+            precondition(finishing && !pending)
+            mouse(.leftMouseDown,inside)
+            mouse(.leftMouseUp,inside)
+            precondition(!pending)
+            freeze()
+            track(cocoaPoint(outside))
+            precondition(ready && !m.overPad && !pending && m.recent.isEmpty)
+            mouse(.leftMouseDown,outside)
+            mouse(.leftMouseUp,outside)
+            precondition(capture && !pending && value == sample)
+            track(cocoaPoint(inside))
+            precondition(m.overPad && NSApp.windows.contains { ($0.contentView as? Bubble)?.overEditor == true })
+            precondition(value == sample && history.entries.first == sample)
+            track(cocoaPoint(outside))
+            precondition(!m.overPad && value == sample && !pending)
+            track(cocoaPoint(inside))
+            mouse(.leftMouseDown,inside)
+            mouse(.leftMouseDragged,outside)
+            mouse(.leftMouseUp,inside)
+            precondition(!pending && capture)
+            mouse(.leftMouseDown,inside)
+            mouse(.leftMouseUp,inside)
+            precondition(pending)
+            escape()
+            DispatchQueue.main.asyncAfter(deadline:.now()+0.12) { [self] in
+                precondition(!capture && !pending && m.recent.isEmpty)
+                capture = true
+                released = true
+                value = sample
+                markReady()
+                track(cocoaPoint(inside))
+                mouse(.leftMouseDown,inside)
+                mouse(.leftMouseUp,inside)
+                precondition(pending)
+                DispatchQueue.main.asyncAfter(deadline:.now()+0.12) { [self] in
+                    precondition(!capture && !pending && !m.overPad && m.recent == sample)
+                    precondition(history.entries == [sample])
+                    mouse(.leftMouseDown,inside)
+                    mouse(.leftMouseUp,inside)
+                    precondition(!pending && !capture)
+                    for i in 0..<12 { history.save("Line "+String(i)) }
+                    history.save(sample)
+                    precondition(history.entries.count == 10 && history.entries.last == "Line 3")
+                    let menu = NSMenu()
+                    menuNeedsUpdate(menu)
+                    precondition(menu.item(withTitle: "Transcription Setting…")?.action == #selector(preferences))
+                    precondition(menu.item(withTitle: "Disable")?.action == #selector(toggle))
+                    m.enabled = false
+                    menuNeedsUpdate(menu)
+                    precondition(menu.item(withTitle: "Enable")?.action == #selector(toggle))
+                    m.enabled = true
+                    menuNeedsUpdate(menu)
+                    let choices = menu.item(withTitle: "Dictation Language")!.submenu!.items
+                    precondition(choices.map(\.title) == Language.allCases.map(\.rawValue))
+                    precondition(choices.filter { $0.state == .on }.map(\.title) == [language.rawValue])
+                    guard let list = menu.item(withTitle:"History")?.submenu else { fatalError("Missing History") }
+                    precondition(list.items.count == 12 && list.items[0].title.hasSuffix("…"))
+                    precondition(list.items[0].representedObject as? String == sample)
+                    let before = NSPasteboard.general.changeCount
+                    list.performActionForItem(at:0)
+                    precondition(capture && released && ready && value == sample && !pending && session == nil)
+                    precondition(before == NSPasteboard.general.changeCount)
+                    track(cocoaPoint(inside))
+                    mouse(.leftMouseDown,inside)
+                    mouse(.leftMouseUp,inside)
+                    precondition(pending && hover == nil && clock == nil)
+                    completePaste(error:.moved)
+                    precondition(!capture && !pending && history.entries.first == sample)
+                    list.performActionForItem(at:list.items.count-1)
+                    precondition(history.entries.isEmpty && m.recent.isEmpty)
+                    print("Release, blank click, drag, Esc, one-shot paste and history recall, failure and clearing passed")
+                    window.orderOut(nil)
+                    NSStatusBar.system.removeStatusItem(status)
+                    exit(0)
+                }
+            }
+        }
+    }
+}
+@main struct GestureTest {
+    static func main() {
+        let app = NSApplication.shared
+        app.setActivationPolicy(.accessory)
+        let controller = Controller()
+        DispatchQueue.main.async { controller.checkGesture() }
+        app.run()
+    }
+}
