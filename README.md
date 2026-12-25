@@ -1,0 +1,86 @@
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="Brand/talpo-logo-white.svg">
+    <img src="Brand/talpo-logo-black.svg" width="190" alt="talpo">
+  </picture>
+</p>
+
+<h2 align="center">Speak naturally. Place anywhere.</h2>
+
+<p align="center">
+  Dictate in nine languages on your Mac. Release the mouse, move to an editor and click to paste.
+</p>
+
+<p align="center">
+  <a href="#get-started">Get started</a> ·
+  <a href="docs/guide.md">User guide</a> ·
+  <a href="https://github.com/2252scyii/talpo/releases">Releases</a> ·
+  <a href="https://github.com/2252scyii/talpo/issues/new?template=bug.yml">Report a bug</a>
+</p>
+
+<p align="center">
+  <img src="docs/demo.gif" width="560" alt="A transcript follows the pointer, becomes a paste hint over an editor, then lands in the message field.">
+</p>
+
+## Get started
+
+You need an Apple silicon Mac with **macOS 26 or later**. Local dictation works without an API key. The first use of a language may download speech assets.
+
+### Build from source
+
+Install Xcode Command Line Tools with the macOS 26 SDK. In Terminal, run
+
+```sh
+git clone https://github.com/2252scyii/talpo.git
+cd talpo
+bash build.sh
+open build/talpo.app
+```
+
+The first build downloads the speech model and native runtime, verifies checksums, and creates a local signing identity. Keep the adjacent `talpo-signing` folder private. To rebuild without overwriting an existing app, pass a fresh directory to `bash build.sh`.
+
+### Dictation languages
+
+English (US) is the default on a fresh install. The menu bar remembers the last selection. The interface is in English.
+
+| Language | Region | Language | Region | Language | Region |
+| --- | --- | --- | --- | --- | --- |
+| English | US | Mandarin | Mainland China | Japanese | Japan |
+| Korean | South Korea | Spanish | Spain | French | France |
+| German | Germany | Italian | Italy | Portuguese | Brazil |
+
+Select one language at a time in **Dictation Language**. macOS may download or refresh a model when you switch. If a download stalls, select another language or use **Retry** in the main window. The selection controls local recognition. Optional cloud services handle language detection independently.
+
+### Try your first sentence
+
+1. Allow **Microphone** to dictate and **Accessibility** for the mouse gesture and editor detection. You can test dictation inside talpo with microphone access alone.
+2. Choose **Dictation Language** in the menu bar. Hold the left mouse button still on a blank area for two seconds, then speak.
+3. Release to stop. Move to a supported text field, wait for the preview to change, then click the field once. Press **Esc** to dismiss.
+
+Some custom editors do not expose a writable field. Use **History** in the menu bar to recall the last ten distinct transcripts. History clears when you quit.
+
+## Privacy
+
+| Mode | What leaves your Mac |
+| --- | --- |
+| Local (default) | Audio stays on the Mac. Apple provides live text. Mandarin also uses SenseVoiceSmall for a local final pass when available. |
+| Qwen Live | Sends audio and vocabulary to the selected cloud workspace as you speak. |
+| DeepSeek | Sends a completed recording after you release the mouse. |
+
+Cloud modes require your own API key, stored in macOS Keychain. Provider fees may apply. Canceling cannot retract data already sent. See the [transcription guide](docs/guide.md#transcription-options) for limitations and fallback behavior.
+
+Where supported, talpo inserts text directly. For editors that require a paste, it temporarily uses the clipboard and restores its previous contents unless you copy something new. Clipboard managers may keep a copy. talpo never presses Return.
+
+## Feedback
+
+Choose **Report a Bug…** in the menu bar or open the [bug report form](https://github.com/2252scyii/talpo/issues/new?template=bug.yml). Include the version, target app, language and steps to reproduce. Use an invented sentence. Keep private transcripts, audio, keys and workspace IDs out of public reports.
+
+## Development
+
+Run `bash test.sh` from a signed-in macOS desktop session. It exercises English and Mandarin speech with synthetic audio, local recognition, gestures, history, editor detection, clipboard restoration and animation. Cloud tests use fixtures. See [Contributing](CONTRIBUTING.md) and [Pointer feedback](REHEARSAL.md).
+
+## License
+
+The original code is available under the [MIT License](LICENSE). The talpo name and logo identify the official project. Please use distinctive branding for independently distributed forks. The license grants no trademark rights.
+
+The native header, runtime and model have [separate notices](Native/Notices/Sources.txt). The model and runtime binaries are fetched at build time.
