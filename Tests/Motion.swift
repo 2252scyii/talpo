@@ -9,9 +9,20 @@ import QuartzCore
         let hud = HUD()
         let text = "明天下午三点见。"
         let long = String(repeating:"这是多行中文转写。",count:7)
-        hud.show(.ready,"",text)
+        hud.countdown(0.5)
         let panel = NSApp.windows.first { $0.contentView is Bubble }!
         let card = panel.contentView as! Bubble
+        precondition(panel.isVisible && card.mode == .countdown && card.progress == 0.5)
+        hud.cancelCountdown()
+        precondition(!panel.isVisible)
+        hud.countdown(0.99)
+        hud.show(.record,"Listening…")
+        precondition(panel.isVisible && panel.alphaValue == 1 && card.mode == .record)
+        hud.show(.record,"",text)
+        precondition(card.body == text && panel.alphaValue == 1)
+        hud.cancelCountdown()
+        precondition(panel.isVisible)
+        hud.show(.ready,"",text)
         let original = card.cardFrame.size
         var images = [NSImage]()
         func save() {

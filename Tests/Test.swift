@@ -29,10 +29,12 @@ import Speech
         print("Streaming host, revision and finalization checks passed")
         var h = Hold()
         h.down(.zero,at:1)
+        precondition(h.progress(1.1) == nil && h.progress(1.75) == 0.5)
+        precondition(h.progress(2.5) == 1 && h.remaining(2.25) == 0.25)
         h.moved(CGPoint(x:5,y:3))
-        precondition(!h.due(2.99) && h.due(3))
+        precondition(!h.due(2.499) && h.due(2.5))
         h.moved(CGPoint(x:25,y:0))
-        precondition(!h.due(5))
+        precondition(!h.due(5) && h.progress(5) == nil)
         var t = Transcript()
         t.accept(start:0,end:1,value:"你",final:false)
         t.accept(start:0,end:2,value:"你好 ，",final:true)
@@ -47,12 +49,14 @@ import Speech
         click.down(.zero)
         precondition(click.up(CGPoint(x:2,y:2)) == .zero)
         precondition(click.up(.zero) == nil)
-        print("Two-second hold, independent paste click, drag and text checks passed")
+        print("1.5-second hold, independent paste click, drag and text checks passed")
         let english = CommandLine.arguments.count > 2
         let lang: Language = english ? .english : .mandarin
         let format = try await Voice.prepare(lang)
         print("Testing",lang.rawValue, format)
         let voice = Voice(format:format,language:lang)
+        // Exercise both the warm hold and a cold fallback.
+        if !english { voice.prewarm() }
         let clip = Clip()
         voice.clip = clip
         var text = ""
