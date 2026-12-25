@@ -1,0 +1,48 @@
+name: Bug report
+description: Something went wrong while dictating, moving the preview or pasting.
+title: "[Bug] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This report will be public. Use a made-up sentence to reproduce the problem.
+        Remove names, private text, recordings, workspace IDs and API keys from any screenshots.
+  - type: input
+    id: environment
+    attributes:
+      label: talpo and macOS versions
+      placeholder: "talpo 1.9.0, macOS 26.1, M4"
+    validations:
+      required: true
+  - type: dropdown
+    id: mode
+    attributes:
+      label: Transcription mode
+      options:
+        - Local
+        - Qwen Live
+        - DeepSeek
+        - Unsure
+    validations:
+      required: true
+  - type: input
+    id: target
+    attributes:
+      label: Language and target app
+      placeholder: "Mandarin, Notes or a web editor in Safari"
+  - type: textarea
+    id: steps
+    attributes:
+      label: How can we reproduce it?
+      placeholder: |
+        1. Hold the mouse button for two seconds.
+        2. Say “Meet at three” and release.
+        3. Click the message field.
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: What did you expect and what actually happened?
+    validations:
+      required: true
