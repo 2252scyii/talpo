@@ -1,0 +1,51 @@
+# talpo
+
+A hold-to-dictate menu bar app for Apple silicon Macs with macOS 26 or later.
+
+## Set up
+
+1. Open talpo.app and click **Allow Mic**. Choose Allow in the macOS prompt. If access was denied earlier, use **Mic Settings** to reopen the Microphone pane and turn on talpo.
+2. Click **Accessibility**. Turn on **talpo** in System Settings → Privacy & Security → Accessibility. If it's missing, use **Show talpo in Finder** and drag talpo.app into the Accessibility list, or add it with the + button. An older app entry doesn't cover talpo.
+3. Return to talpo. Each permission button disappears when its permission is granted. Use **Restart** if macOS has granted access but the mouse monitor hasn't started.
+
+The talpo menu has independent shortcuts to the missing permissions. Apple controls the language of its own privacy prompts.
+
+## Dictate
+
+1. Hold the left mouse button still on an empty area for 2 seconds. Speak when the waveform appears. Pauses between phrases keep the microphone open.
+2. Release to stop recording. The preview follows your pointer while transcription finishes. You can move freely or switch apps.
+3. Click the text field itself. Over a recognized text field the preview changes to “Click the field to paste”. Move away to see your words again. A click on the field collapses the preview toward the insertion point. The preview shows the end of long transcripts. The paste uses the full text.
+
+Press Esc or right-click to dismiss the preview. Clicking outside a recognized field keeps it available. The app ignores drags over 9 points before activation. The original app receives the initial press, so avoid starting on buttons.
+
+Use **Dictation Language** in the talpo menu to choose English (default), Mandarin, Japanese, Korean, Spanish, French, German, Italian or Portuguese. Your choice persists through relaunches and updates. The app interface stays in English. Allow macOS to finish any language download before recording. With microphone access alone, use the trial area in the talpo window. Closing the window keeps talpo in the menu bar. Choose **Disable** to stop listening for the gesture and **Enable** to turn it back on.
+
+## History
+
+Right-click the talpo icon in the menu bar and open **History**. Select a transcript to attach it to the pointer for a single paste. This selection leaves the clipboard alone. Each new finalized transcript is saved in memory, including a completed transcript dismissed before pasting. The list holds the 10 most recent distinct transcripts, newest first. Choose **Clear History** to remove all entries. Quitting also clears them.
+
+If the editor cannot accept the text, pick the transcript again from **History**. For manual copying, left-click the talpo icon while carrying the text and choose **Copy Transcript**, then use Command-V. An explicit copy replaces the clipboard.
+
+## Transcription options
+
+Choose **Transcription Setting…** in the menu bar or click the sliders in the main window, then select a mode. The active mode is shown in the header. Viewing a tab alone does not change how audio is handled. Cloud API keys are kept separately in Keychain. The first real request checks each key.
+
+- **Local** uses Apple for live text. Mandarin adds an offline second pass with SenseVoiceSmall on release, run in parallel with Apple finalization. The Local settings description shows SenseVoice once ready. Recordings longer than 120 seconds, unavailable models, timeouts or empty results fall back to Apple. The other eight languages use Apple alone. Add comma-separated terms under Vocabulary to guide spelling. Exact Latin names can recover their capitalization. Longer Mandarin phrases can correct a single homophone or near match, which may occasionally change a word you intended. Remove any unwanted terms and save. Choose **Use on-device only** to disable cloud access without deleting keys.
+- **Qwen Live** streams audio and vocabulary to Alibaba Cloud over WebSocket and uses the live transcript directly. Enter a Beijing workspace ID, or a Beijing or Singapore Model Studio workspace base URL, and the API key for that region. Edit the example vocabulary, then choose **Save and enable**. Usage may incur charges. The app sends 16 kHz mono PCM in 100 ms frames to [Qwen Audio 3.1 ASR Flash Message](https://help.aliyun.com/zh/model-studio/qwen-asr-message-websocket-api). Automatic language detection and intermediate results are enabled. Automatic rewriting is off. If the stream fails or no final arrives within 1.5 seconds of finishing, talpo falls back to the on-device text if available. Choose a suitable backup language from the menu bar. Audio already streamed cannot be recalled by pressing Esc. Vocabulary and workspace identifiers are stored in local preferences. Do not enter secrets in your vocabulary.
+- **DeepSeek** uses the completed recording. Enter your DeepSeek API key and select **Save and enable**. The two cloud modes never run together.
+
+In DeepSeek mode the preview uses on-device recognition. Cloud transcription is off by default. When DeepSeek is enabled, talpo sends the complete recording to the [DeepSeek ASR API](https://api-docs.deepseek.com/guides/asr/) after release, as a mono 16 kHz PCM WAV. Check the provider’s billing terms before enabling uploads. If the service fails or audio exceeds 120 seconds, talpo uses the local transcript. Canceling after upload cannot undo that upload.
+
+## Privacy and compatibility
+
+Audio is processed in memory. The first use of a language may require a model download.
+
+talpo checks the field under the pointer and the actual typing focus using macOS Accessibility. It skips recognized secure fields. Some custom editors and websites do not expose writable text controls. Native direct insertion leaves the clipboard untouched. For editors that need Command-V, talpo marks the text as transient and restores the previous clipboard after about 250 ms unless a newer copy takes priority. Clipboard managers may retain pasted text. talpo never presses Return.
+
+## Build and test
+
+Use Xcode Command Line Tools with the macOS 26 SDK. Run `bash test.sh` for local gesture and editor tests and synthetic English and Mandarin speech. The tests use example responses without contacting DeepSeek. Run `bash build.sh` to build in a fresh build directory.
+
+The first test or build fetches versioned SenseVoiceSmall int8 and sherpa-onnx assets into the adjacent talpo-assets directory, verifies file digests, and embeds the model and native runtime in the app. The distributed application needs no Python runtime or online ASR service. See [the bundled notices](../Native/Notices) for attribution and license terms.
+
+The first build creates a self-signed identity in a private sibling directory named talpo-signing. Keep it private, outside source control and separate from any shared ZIP. This is a local development build. Reuse the same signing identity and bundle identifier for updates. A new identity can require fresh privacy permissions. The distributed source archive contains no signing key, secret or audio. The UI uses SwiftUI and AppKit, with interaction details informed by [StageShow](https://github.com/benjitaylor/skills/blob/main/stageshow/SKILL.md).
