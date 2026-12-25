@@ -34,6 +34,8 @@ final class Controller: NSObject,NSApplicationDelegate,NSMenuDelegate {
     private var local: Any?
     private var hold = Hold()
     private var armTimer: Timer?
+    private var ringTimer: Timer?
+    private var primed: Voice?
     private var activity: NSObjectProtocol?
     private var clock: Timer?
     private var capture = false
@@ -78,7 +80,7 @@ final class Controller: NSObject,NSApplicationDelegate,NSMenuDelegate {
         m.toggle = { [weak self] in self?.toggle() }
         m.copy = { [weak self] in if self?.capture == false { self?.copyLast() } }
         status = NSStatusBar.system.statusItem(withLength:NSStatusItem.variableLength)
-        status.button?.toolTip = "talpo · Hold left click for 2 seconds"
+        status.button?.toolTip = "talpo · \(DropConfig.holdHint)"
         let menu = NSMenu()
         menu.delegate = self
         status.menu = menu
@@ -243,7 +245,7 @@ final class Controller: NSObject,NSApplicationDelegate,NSMenuDelegate {
         let statusText: String
         if !m.enabled { statusText = "Disabled" }
         else if !m.loaded { statusText = m.retry ? language.rawValue + " unavailable" : m.engine }
-        else { statusText = m.ready ? "Hold left click for 2 seconds" : "Setup required" }
+        else { statusText = m.ready ? DropConfig.holdHint : "Setup required" }
         item("talpo  ·  " + statusText,nil)
         item("Open talpo…",#selector(show))
         if !m.mic { item("Microphone Settings…",#selector(mic)) }
@@ -346,6 +348,7 @@ final class Controller: NSObject,NSApplicationDelegate,NSMenuDelegate {
         prepare()
     }
     private func prepare() {
+        disarm()
         preparing?.cancel()
         let selected = language
         let id = UUID()
@@ -467,12 +470,16 @@ final class Controller: NSObject,NSApplicationDelegate,NSMenuDelegate {
             swallowUntilUp = false
             disarm()
             guard plain, event.getIntegerValueField(.mouseEventClickState) <= 1 else { return true }
-            hold.down(event.location,at:now)
+            // The event and systemUptime use the same monotonic time base.
+            let received = now
+            let pressed = Double(event.timestamp) / 1_000_000_000
+            hold.down(event.location,at:pressed > 0 ? min(pressed,received) : received)
             activity = ProcessInfo.processInfo.beginActivity(options:[.userInitiatedAllowingIdleSystemSleep,.latencyCritical], reason:"Track a long press and follow the pointer")
-            let timer = Timer(timeInterval:DropConfig.hold,repeats:false) { [weak self] _ in self?.trigger() }
-            timer.fireDate = Date().addingTimeInterval(DropConfig.hold+0.005)
-            armTimer = timer
-            RunLoop.main.add(timer,forMode:.common)
+            scheduleTrigger()
+            let ring = Timer(timeInterval:1.0/60,repeats:true) { [weak self] _ in self?.updateHold() }
+            ring.fireDate = Date(timeIntervalSinceNow:max(0,hold.remaining(now)-DropConfig.hold+DropConfig.ringDelay))
+            ringTimer = ring
+            RunLoop.main.add(ring,forMode:.common)
         case .leftMouseDragged:
             if capture && released {
                 click.move(event.location)
@@ -507,18 +514,46 @@ final class Controller: NSObject,NSApplicationDelegate,NSMenuDelegate {
         }
         return true
     }
+    // A separate deadline keeps activation independent of the next animation frame.
+    private func scheduleTrigger() {
+        let timer = Timer(fire:Date(timeIntervalSinceNow:hold.remaining(now)),interval:0,repeats:false) {
+            [weak self] _ in self?.trigger()
+        }
+        armTimer = timer
+        RunLoop.main.add(timer,forMode:.common)
+    }
+    private func updateHold() {
+        guard let progress = hold.progress(now) else { return }
+        if progress >= 1 { trigger(); return }
+        guard CGEventSource.buttonState(.hidSystemState,button:.left),
+              m.enabled, m.mic, let format else { disarm(); return }
+        hud.countdown(progress)
+        // Only prepare the language model here. No audio device or network.
+        if primed == nil && progress >= 0.2 {
+            let voice = Voice(format:format,language:language)
+            primed = voice
+            voice.prewarm()
+        }
+    }
     private func disarm() {
         hold.reset(); armTimer?.invalidate(); armTimer = nil
+        ringTimer?.invalidate(); ringTimer = nil
+        primed?.cancel(); primed = nil
+        if !capture { hud.cancelCountdown() }
         if !capture || released, let activity {
             ProcessInfo.processInfo.endActivity(activity)
             self.activity = nil
         }
     }
     private func trigger() {
-        guard hold.due(now), CGEventSource.buttonState(.hidSystemState,button:.left),
+        guard hold.origin != nil else { return }
+        guard hold.due(now) else { scheduleTrigger(); return }
+        guard CGEventSource.buttonState(.hidSystemState,button:.left),
               m.enabled, m.mic, let format else { disarm(); return }
         if let p = CGEvent(source:nil)?.location { hold.moved(p) }
         guard hold.origin != nil else { disarm(); return }
+        let warmed = primed
+        primed = nil
         capture = true
         disarm()
         sequence += 1
@@ -528,9 +563,9 @@ final class Controller: NSObject,NSApplicationDelegate,NSMenuDelegate {
         released = false
         finishing = false
         ready = false
+        hud.show(.record,"Listening…")
         updateIcon()
-        hud.show(.record,"Starting microphone…")
-        let voice = Voice(format:format,language:language)
+        let voice = warmed ?? Voice(format:format,language:language)
         fallback = nil
         clip = m.cloud ? Clip() : nil
         // Capture the chosen provider at press time. No local clip may be
@@ -584,7 +619,7 @@ final class Controller: NSObject,NSApplicationDelegate,NSMenuDelegate {
             guard let self, self.sequence == id, !self.ready, !text.isEmpty, text != self.value else { return }
             self.value = text
             if !self.streamingText.isEmpty || self.finishing { return }
-            if !self.released && self.live == nil { self.hud.show(.record,"",text) }
+            if !self.released { self.hud.show(.record,"",text) }
         }
         voice.onEnd = { [weak self] error in
             guard let self, self.sequence == id, !self.ready else { return }
@@ -601,7 +636,6 @@ final class Controller: NSObject,NSApplicationDelegate,NSMenuDelegate {
         do {
             try voice.start()
             live?.start()
-            hud.show(.record,"Listening…")
             startTracking()
         } catch { fail("Microphone unavailable. Check Sound settings.") }
     }

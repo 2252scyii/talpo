@@ -109,13 +109,20 @@ final class Voice {
         return format
     }
 
-    private let engine = AVAudioEngine()
+    private var warmup: Task<Void,Never>?
+    private var mic: Microphone?
+    func prewarm() {
+        guard warmup == nil, !ended else { return }
+        warmup = Task { [analyzer, format] in
+            // Preparation is an optimization. A cold start is still valid.
+            try? await analyzer.prepareToAnalyze(in:format)
+        }
+    }
     private let stream: AsyncStream<AnalyzerInput>
     private let input: AsyncStream<AnalyzerInput>.Continuation
     private let analyzer: SpeechAnalyzer
     private let module: any SpeechModule
     private var worker: Task<Void,Never>?
-    private var tapped = false
     private var ended = false
     private let format: AVAudioFormat
     var clip: Clip?
@@ -148,37 +155,16 @@ final class Voice {
             }
             input.finish()
         } else {
-            let mic = engine.inputNode
-            let source = mic.outputFormat(forBus:0)
-            guard source.sampleRate > 0, source.channelCount > 0 else { throw VoiceError.noInput }
-            let c = try PCMBridge(from:source,to:format)
-            mic.installTap(onBus:0,bufferSize:2048,format:source) { [weak self, input, clip, realtime] b,_ in
-                guard b.frameLength > 0 else { return }
-                var level = 0.0
-                if let samples = b.floatChannelData?[0] {
-                    var sum: Float = 0
-                    for i in 0..<Int(b.frameLength) { sum += samples[i]*samples[i] }
-                    level = Double(sqrt(sum / Float(b.frameLength)))
-                }
-                do {
-                    if let converted = try c.convert(b) {
-                        clip?.append(converted)
-                        if let realtime,let pcm = converted.int16ChannelData?[0] {
-                            realtime.append(Data(bytes:pcm,count:Int(converted.frameLength)*2))
-                        }
-                        input.yield(AnalyzerInput(buffer:converted))
-                    }
-                    let measured = level
-                    DispatchQueue.main.async { [weak self] in self?.onLevel(measured) }
-                } catch {
-                    DispatchQueue.main.async { [weak self] in self?.complete(error) }
-                }
-            }
-            tapped = true
-            engine.prepare()
-            do { try engine.start() } catch { stopInput(); throw error }
+            let capture = Microphone()
+            mic = capture
+            capture.start(format:format, input:input, clip:clip, realtime:realtime,
+                level:{ [weak self] power in self?.onLevel(power) },
+                failure:{ [weak self] error in self?.complete(error) })
         }
-        worker = Task { @MainActor [weak self, analyzer, module, stream] in
+        worker = Task { @MainActor [weak self, analyzer, module, stream, warmup] in
+            // Input buffers can already queue while preparation completes.
+            await warmup?.value
+            guard !Task.isCancelled else { return }
             if let words = self?.vocabulary, !words.isEmpty {
                 let context = AnalysisContext()
                 context.contextualStrings = [.general:words]
@@ -222,17 +208,76 @@ final class Voice {
         onEnd(error)
     }
     func stopInput() {
-        if tapped {
-            tapped = false
-            engine.stop()
-            engine.inputNode.removeTap(onBus:0)
-        }
+        mic?.stop()
+        mic = nil
         input.finish()
     }
     func cancel() {
         ended = true
         stopInput()
+        warmup?.cancel()
         worker?.cancel()
         Task { [analyzer] in await analyzer.cancelAndFinishNow() }
+    }
+}
+
+// Device setup can block for several frames. Keep it off the event tap and
+// serialize teardown with startup, including a release during engine.prepare().
+private final class Microphone {
+    private static let queue = DispatchQueue(label:"local.talpo.microphone",qos:.userInitiated)
+    private var engine: AVAudioEngine?
+    private let lock = NSLock()
+    private var stopped = false
+    private var active: Bool { lock.withLock { !stopped } }
+
+    func start(format: AVAudioFormat, input: AsyncStream<AnalyzerInput>.Continuation,
+               clip: Clip?, realtime: Realtime?, level: @escaping (Double)->Void,
+               failure: @escaping (Error)->Void) {
+        Self.queue.async { [self] in
+            guard active else { return }
+            do {
+                let engine = AVAudioEngine()
+                let node = engine.inputNode
+                let source = node.outputFormat(forBus:0)
+                guard source.sampleRate > 0, source.channelCount > 0 else { throw VoiceError.noInput }
+                let bridge = try PCMBridge(from:source,to:format)
+                guard active else { return }
+                node.installTap(onBus:0,bufferSize:1024,format:source) { [weak self] b,_ in
+                    guard let self, self.active, b.frameLength > 0 else { return }
+                    var power = 0.0
+                    if let samples = b.floatChannelData?[0] {
+                        var sum: Float = 0
+                        for i in 0..<Int(b.frameLength) { sum += samples[i]*samples[i] }
+                        power = Double(sqrt(sum / Float(b.frameLength)))
+                    }
+                    do {
+                        if let converted = try bridge.convert(b), self.active {
+                            clip?.append(converted)
+                            if let realtime, let pcm = converted.int16ChannelData?[0] {
+                                realtime.append(Data(bytes:pcm,count:Int(converted.frameLength)*2))
+                            }
+                            input.yield(AnalyzerInput(buffer:converted))
+                        }
+                        DispatchQueue.main.async { [power] in if self.active { level(power) } }
+                    } catch {
+                        DispatchQueue.main.async { if self.active { failure(error) } }
+                    }
+                }
+                self.engine = engine
+                engine.prepare()
+                guard active else { return }
+                try engine.start()
+            } catch {
+                DispatchQueue.main.async { if self.active { failure(error) } }
+            }
+        }
+    }
+    func stop() {
+        lock.withLock { stopped = true }
+        Self.queue.async { [self] in
+            engine?.stop()
+            engine?.inputNode.removeTap(onBus:0)
+            engine = nil
+        }
     }
 }

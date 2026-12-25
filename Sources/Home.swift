@@ -141,7 +141,7 @@ struct Home: View {
                         .frame(width:22,height:24).foregroundStyle(subtle).contentShape(Rectangle())
                 }.help("Close window and keep talpo in the menu bar")
             }
-            Text(m.enabled ? "Hold left click for 2 seconds to speak. Release, then click a text field to paste." : "Disabled")
+            Text(m.enabled ? "\(DropConfig.holdHint) to speak. Release, then click a text field to paste." : "Disabled")
                 .font(.system(size:14)).foregroundStyle(subtle).fixedSize(horizontal:false,vertical:true).lineSpacing(2).padding(.top,9)
             if !m.enabled {
                 action("Enable",m.toggle,true).padding(.top,17)

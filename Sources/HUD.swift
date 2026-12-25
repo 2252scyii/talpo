@@ -51,10 +51,35 @@ private struct CardText {
     }
 }
 
-enum BubbleMode { case record, ready, finish, notice }
+enum BubbleMode { case countdown, record, ready, finish, notice }
 
 final class Bubble: NSView {
-    var mode = BubbleMode.record
+    var mode = BubbleMode.notice
+    private(set) var progress = 0.0
+    func countdown(_ value:Double) {
+        if mode != .countdown {
+            reset()
+            mode = .countdown
+            setFrameSize(.init(width:30,height:30))
+        }
+        progress = max(0,min(1,value))
+        needsDisplay = true
+    }
+    private func drawCountdown() {
+        let center = CGPoint(x:bounds.midX,y:bounds.midY)
+        ink(0x181818,0.97).setFill()
+        NSBezierPath(ovalIn:bounds.insetBy(dx:1,dy:1)).fill()
+        let track = NSBezierPath(ovalIn:bounds.insetBy(dx:5,dy:5))
+        track.lineWidth = 2
+        ink(0xffffff,0.25).setStroke()
+        track.stroke()
+        let arc = NSBezierPath()
+        arc.appendArc(withCenter:center,radius:10,startAngle:90,endAngle:90-360*progress,clockwise:true)
+        arc.lineCapStyle = .round
+        arc.lineWidth = 2
+        NSColor.white.setStroke()
+        arc.stroke()
+    }
     var phase = 0.0
     private var timer: Timer?
     private func animate(_ next:BubbleMode) {
@@ -62,11 +87,12 @@ final class Bubble: NSView {
         timer?.invalidate()
         let reduced = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
         phase = 0
-        guard !reduced && next == .finish else { return }
+        guard !reduced && (next == .finish || next == .record) else { return }
         let start = CACurrentMediaTime()
         let t = Timer(timeInterval:1.0/60,repeats:true) { [weak self] t in
             guard let self else { t.invalidate(); return }
             self.phase = CACurrentMediaTime()-start
+            if next == .record && self.phase >= 0.22 { t.invalidate() }
             self.needsDisplay = true
         }
         timer = t
@@ -193,6 +219,7 @@ final class Bubble: NSView {
     override func draw(_ dirtyRect:NSRect) {
         NSColor.clear.setFill()
         bounds.fill(using:.copy)
+        if mode == .countdown { drawCountdown(); return }
         if mode == .ready {
             NSGraphicsContext.saveGraphicsState()
             let t = NSAffineTransform()
@@ -214,7 +241,10 @@ final class Bubble: NSView {
         fg.setFill()
         if mode == .record {
             for (i,p) in levels.enumerated() {
-                let h = 2+16*p
+                // The first frame already contains both waveform and label.
+                // A short pulse yields to measured audio, never gating live text.
+                let pulse = phase > 0 && phase < 0.22 ? sin(.pi * phase / 0.22) : 0
+                let h = 2+16*max(p,pulse*(i % 2 == 0 ? 0.32 : 0.65))
                 NSBezierPath(roundedRect:.init(x:12+CGFloat(i)*3,y:center-h/2,width:1.9,height:h),xRadius:0.95,yRadius:0.95).fill()
             }
         } else if mode == .finish {
@@ -245,6 +275,19 @@ final class HUD {
         window.animationBehavior = .none
         window.contentView = content
     }
+    func countdown(_ progress:Double) {
+        if content.mode != .countdown {
+            token = UUID()
+            exitTimer?.invalidate(); exitTimer = nil
+            window.alphaValue = 1
+        }
+        content.countdown(progress)
+        move()
+        if !window.isVisible { window.orderFrontRegardless() }
+    }
+    func cancelCountdown() {
+        if content.mode == .countdown { hide() }
+    }
     func show(_ mode:BubbleMode,_ title:String,_ text:String = "",overEditor:Bool = false) {
         token = UUID()
         if let exitTimer {
@@ -256,7 +299,10 @@ final class HUD {
         content.update(mode,title,text,overEditor:overEditor)
         content.needsDisplay = true
         move()
-        if !window.isVisible {
+        if mode == .record {
+            window.alphaValue = 1
+            if !window.isVisible { window.orderFrontRegardless() }
+        } else if !window.isVisible {
             let reduced = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
             window.alphaValue = reduced ? 1 : 0
             window.orderFrontRegardless()

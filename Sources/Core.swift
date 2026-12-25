@@ -1,7 +1,10 @@
 import Foundation
 
 enum DropConfig {
-    static let hold: TimeInterval = 2
+    static let hold: TimeInterval = 1.5
+    static let holdHint = "Hold left click for \(hold) seconds"
+    // Suppress click flashes without adding any time to the hold.
+    static let ringDelay: TimeInterval = 0.18
     static let jitter: CGFloat = 9
 }
 
@@ -15,7 +18,14 @@ struct Hold {
     mutating func moved(_ p: CGPoint) {
         if let q = origin, hypot(p.x-q.x,p.y-q.y) > DropConfig.jitter { reset() }
     }
-    func due(_ t: TimeInterval) -> Bool { origin != nil && t-began >= DropConfig.hold }
+    func remaining(_ t: TimeInterval) -> TimeInterval {
+        max(0, began + DropConfig.hold - t)
+    }
+    func progress(_ t: TimeInterval) -> Double? {
+        guard origin != nil, t >= began + DropConfig.ringDelay else { return nil }
+        return min(1, (t - began) / DropConfig.hold)
+    }
+    func due(_ t: TimeInterval) -> Bool { origin != nil && remaining(t) == 0 }
     mutating func reset() { origin = nil }
 }
 
