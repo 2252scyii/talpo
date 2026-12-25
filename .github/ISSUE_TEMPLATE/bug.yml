@@ -11,7 +11,7 @@ body:
     id: environment
     attributes:
       label: talpo and macOS versions
-      placeholder: "talpo 1.9.0, macOS 26.1, M4"
+      placeholder: "talpo 1.9.2, macOS 26.1, M4"
     validations:
       required: true
   - type: dropdown
@@ -35,7 +35,7 @@ body:
     attributes:
       label: How can we reproduce it?
       placeholder: |
-        1. Hold the mouse button for two seconds.
+        1. Hold the mouse button for 1.5 seconds.
         2. Say “Meet at three” and release.
         3. Click the message field.
     validations:
