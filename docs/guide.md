@@ -12,7 +12,7 @@ The talpo menu has independent shortcuts to the missing permissions. Apple contr
 
 ## Dictate
 
-1. Hold the left mouse button still on an empty area for 2 seconds. Speak when the waveform appears. Pauses between phrases keep the microphone open.
+1. Hold the left mouse button still on an empty area for 1.5 seconds. A ring fills beside the pointer. Speak when it turns into a waveform. Releasing early cancels without recording. Pauses between phrases keep the microphone open.
 2. Release to stop recording. The preview follows your pointer while transcription finishes. You can move freely or switch apps.
 3. Click the text field itself. Over a recognized text field the preview changes to “Click the field to paste”. Move away to see your words again. A click on the field collapses the preview toward the insertion point. The preview shows the end of long transcripts. The paste uses the full text.
 
