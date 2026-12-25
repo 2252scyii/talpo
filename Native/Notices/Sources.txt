@@ -1,0 +1,10 @@
+SenseVoiceSmall, Alibaba Group (FunAudioLLM / FunASR).
+https://github.com/FunAudioLLM/SenseVoice
+Int8 ONNX conversion by the sherpa-onnx project, 2024-07-17.
+https://huggingface.co/csukuangfj/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17
+Model use is governed by the FunASR Model Open Source License Agreement (SenseVoice.txt).
+
+sherpa-onnx v1.13.3, k2-fsa contributors, Apache 2.0 (SherpaONNX.txt).
+https://github.com/k2-fsa/sherpa-onnx
+ONNX Runtime, Microsoft Corporation, MIT (ONNXRuntime.txt).
+https://github.com/microsoft/onnxruntime
