@@ -54,7 +54,7 @@ Select one language at a time in **Dictation Language**. macOS may download or r
 ### Try your first sentence
 
 1. Allow **Microphone** to dictate and **Accessibility** for the mouse gesture and editor detection. You can test dictation inside talpo with microphone access alone.
-2. Choose **Dictation Language** in the menu bar. Hold the left mouse button still on a blank area for two seconds, then speak.
+2. Choose **Dictation Language** in the menu bar. Hold the left mouse button still on a blank area for 1.5 seconds. When the ring fills and the waveform appears, speak.
 3. Release to stop. Move to a supported text field, wait for the preview to change, then click the field once. Press **Esc** to dismiss.
 
 Some custom editors do not expose a writable field. Use **History** in the menu bar to recall the last ten distinct transcripts. History clears when you quit.
