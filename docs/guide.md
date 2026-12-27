@@ -24,7 +24,7 @@ Use **Dictation Language** in the talpo menu to choose English (default), Mandar
 
 Right-click the talpo icon in the menu bar and open **History**. Select a transcript to attach it to the pointer for a single paste. This selection leaves the clipboard alone. Each new finalized transcript is saved in memory, including a completed transcript dismissed before pasting. The list holds the 10 most recent distinct transcripts, newest first. Choose **Clear History** to remove all entries. Quitting also clears them.
 
-If the editor cannot accept the text, pick the transcript again from **History**. For manual copying, left-click the talpo icon while carrying the text and choose **Copy Transcript**, then use Command-V. An explicit copy replaces the clipboard.
+If a paste fails, choose **Copy Transcript** in the menu bar. To copy any saved entry directly, open **History → Copy Text** and select the entry. Click the destination and press **⌘V**. An explicit copy replaces the clipboard and dismisses any attached transcript.
 
 ## Transcription options
 
