@@ -25,6 +25,8 @@ final class Controller: NSObject,NSApplicationDelegate,NSMenuDelegate {
     private var status:NSStatusItem!
     private let hud = HUD()
     private var history = TranscriptHistory()
+    private var manualBoard = NSPasteboard.general
+    private var offerCopy = false
     private var format: AVAudioFormat?
     private var language = Language.preferred()
     private var preparing: Task<Void, Never>?
@@ -55,6 +57,7 @@ final class Controller: NSObject,NSApplicationDelegate,NSMenuDelegate {
         case editor(DropTarget)
     }
     private let probes = DispatchQueue(label:"local.talpo.hover",qos:.userInitiated)
+    private let clicks = DispatchQueue(label:"local.talpo.click",qos:.userInitiated)
     private var probing = false
     private var lastProbe = -1.0
     private var lastPoint:CGPoint?
@@ -149,22 +152,36 @@ final class Controller: NSObject,NSApplicationDelegate,NSMenuDelegate {
         updateIcon()
     }
     @objc private func copyHeld() {
-        guard capture, ready, released else { return }
-        m.recent = value
-        cancel(false)
-        copyLast()
-        hud.toast("Copied · ⌘V to paste")
+        guard capture, ready, released, !pending else { return }
+        copyTranscript(value)
+    }
+    @objc private func copyEntry(_ sender:NSMenuItem) {
+        guard let text = sender.representedObject as? String, history.entries.contains(text),
+              !pending, !capture || (ready && released) else { return }
+        copyTranscript(text)
     }
     @objc private func copyLast() {
-        guard !m.recent.isEmpty else { return }
-        NSPasteboard.general.clearContents()
-        NSPasteboard.general.setString(m.recent,forType:.string)
+        guard !capture else { return }
+        copyTranscript(m.recent)
+    }
+    private func copyTranscript(_ text:String) {
+        guard !text.isEmpty else { return }
+        manualBoard.clearContents()
+        guard manualBoard.setString(text,forType:.string) else {
+            hud.toast("Copy failed · Try History again")
+            return
+        }
+        if capture { cancel(false) }
+        offerCopy = false
+        m.recent = text
         m.copied = true
+        hud.toast("Copied · ⌘V to paste")
         DispatchQueue.main.asyncAfter(deadline:.now()+1.6) { [weak self] in self?.m.copied = false }
     }
     @objc private func forget() {
         if ready || pending { cancel(false) }
         history.clear()
+        offerCopy = false
         m.recent = ""
     }
     @objc private func recall(_ sender:NSMenuItem) {
@@ -185,14 +202,21 @@ final class Controller: NSObject,NSApplicationDelegate,NSMenuDelegate {
         if history.entries.isEmpty {
             list.addItem(withTitle:"No transcripts yet",action:nil,keyEquivalent:"").isEnabled = false
         } else {
+            let copies = NSMenu(title:"Copy Text")
+            copies.autoenablesItems = false
             for text in history.entries {
                 let row = list.addItem(withTitle:TranscriptHistory.title(text),action:#selector(recall(_:)),keyEquivalent:"")
                 row.representedObject = text
                 row.toolTip = "Attach to pointer for one paste"
                 row.target = self
-                row.isEnabled = m.enabled && !pending && (!capture || (ready && released))
+                let copy = copies.addItem(withTitle:row.title,action:#selector(copyEntry(_:)),keyEquivalent:"")
+                copy.target = self
+                copy.representedObject = text
+                copy.isEnabled = !pending && (!capture || (ready && released))
+                row.isEnabled = m.enabled && copy.isEnabled
             }
             list.addItem(.separator())
+            list.addItem(withTitle:"Copy Text",action:nil,keyEquivalent:"").submenu = copies
             list.addItem(withTitle:"Clear History",action:#selector(forget),keyEquivalent:"").target = self
         }
         return list
@@ -261,6 +285,7 @@ final class Controller: NSObject,NSApplicationDelegate,NSMenuDelegate {
         item(m.enabled ? "Disable" : "Enable",#selector(toggle))
         menu.addItem(.separator())
         if capture && ready && released && !pending { item("Copy Transcript",#selector(copyHeld)) }
+        else if !capture && offerCopy { item("Copy Transcript",#selector(copyLast)) }
         menu.addItem(withTitle:"History",action:nil,keyEquivalent:"").submenu = historyMenu()
         menu.addItem(.separator())
         addCommunityLinks(to: menu)
@@ -640,6 +665,13 @@ final class Controller: NSObject,NSApplicationDelegate,NSMenuDelegate {
         } catch { fail("Microphone unavailable. Check Sound settings.") }
     }
     private func startTracking() {
+        // Let Codex publish its web controls while we listen, before the
+        // first hover or the first click on a recalled transcript.
+        if m.access, let front = NSWorkspace.shared.frontmostApplication,
+           let bundle = front.bundleIdentifier, bundle == "com.openai.codex" {
+            let pid = front.processIdentifier
+            probes.async { DropTarget.prepareWebEditor(process:pid,bundle:bundle) }
+        }
         clock?.invalidate()
         let t = Timer(timeInterval:1.0/60,repeats:true) { [weak self] _ in self?.tick() }
         clock = t
@@ -807,10 +839,11 @@ final class Controller: NSObject,NSApplicationDelegate,NSMenuDelegate {
     // A real click can arrive before the next hover probe, especially when
     // an editor only exposes its text control after a user places the caret.
     private func checkQuickClick(at point:CGPoint) {
-        let id = sequence, serial = attempt, start = now
+        let id = sequence, serial = attempt
+        let deadline = DispatchTime.now() + 0.50
         func valid()->Bool {
             self.sequence == id && self.attempt == serial && self.capture &&
-            self.ready && self.released && !self.pending && self.now-start < 0.35
+            self.ready && self.released && !self.pending
         }
         DispatchQueue.main.async {
             guard valid() else { return }
@@ -819,13 +852,15 @@ final class Controller: NSObject,NSApplicationDelegate,NSMenuDelegate {
             guard self.m.access else { return }
             let number = NSWindow.windowNumber(at:here,belowWindowWithWindowNumber:0)
             guard number > 0 else { return }
-            self.probes.async {
-                guard let target = DropTarget.at(point) else { return }
-                DispatchQueue.main.async {
-                    guard valid(), number == NSWindow.windowNumber(at:here,belowWindowWithWindowNumber:0) else { return }
-                    self.confirm(.editor(target),at:point)
-                }
-            }
+            ClickProbe.resolve(on:self.clicks,until:deadline,valid:{
+                valid() && self.m.access && number == NSWindow.windowNumber(at:here,belowWindowWithWindowNumber:0)
+            },read:{ () -> Result<DropTarget,DropError> in
+                DropTarget.prepareWebEditor(at:point)
+                guard let target = DropTarget.at(point) else { return .failure(.focus) }
+                return .success(target)
+            },finish:{ result in
+                if case .success(let target) = result { self.confirm(.editor(target),at:point) }
+            })
         }
     }
 
@@ -840,10 +875,12 @@ final class Controller: NSObject,NSApplicationDelegate,NSMenuDelegate {
         clock = nil
         hud.dismiss(into:cocoaPoint(point))
         func valid()->Bool { self.sequence == id && self.attempt == serial && self.pending }
-        DispatchQueue.main.asyncAfter(deadline:.now()+1.2) {
-            if valid() { self.completePaste(error:.moved) }
+        let deadline = DispatchTime.now() + 1.2
+        DispatchQueue.main.asyncAfter(deadline:deadline) {
+            if valid() { self.completePaste(error:.timeout) }
         }
-        // Wait for the physical click to reach the app and establish focus.
+        // Wait for the physical click to establish focus. Slow hover probes
+        // cannot queue ahead of this click.
         DispatchQueue.main.asyncAfter(deadline:.now()+0.065) {
             guard valid() else { return }
             switch target {
@@ -851,17 +888,19 @@ final class Controller: NSObject,NSApplicationDelegate,NSMenuDelegate {
                 guard self.overTrial(cocoaPoint(point)) else { self.completePaste(error:.moved); return }
                 self.completePaste(error:nil)
             case .editor(let candidate):
-                self.probes.async {
-                    let current = candidate.recheck(at:point)
-                    DispatchQueue.main.async {
-                        guard valid() else { return }
-                        guard let current, self.m.access else { self.completePaste(error:.moved); return }
-                        current.insert(self.value,stillValid:valid) { error in
-                            guard valid() else { return }
-                            self.completePaste(error:error)
-                        }
+                ClickProbe.resolve(on:self.clicks,until:deadline,valid:valid,read:{
+                    candidate.recheck(at:point)
+                },finish:{ result in
+                    guard self.m.access else { self.completePaste(error:.access); return }
+                    switch result {
+                    case .failure(let reason): self.completePaste(error:reason)
+                    case .success(let current):
+                        let error = current.insert(self.value,stillValid:{
+                            valid() && self.m.access && DispatchTime.now() < deadline
+                        })
+                        if valid() { self.completePaste(error:error) }
                     }
-                }
+                })
             }
         }
     }
@@ -870,7 +909,8 @@ final class Controller: NSObject,NSApplicationDelegate,NSMenuDelegate {
         guard pending else { return }
         m.recent = value
         cancel(false,keepExit:true)
-        if error != nil { hud.toast("Paste failed · Saved in History") }
+        offerCopy = error != nil
+        if let error { hud.toast(error.rawValue + " · Menu → Copy Transcript") }
         else if let fallback { hud.toast(fallback) }
     }
 
