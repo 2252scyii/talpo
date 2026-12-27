@@ -1,9 +1,43 @@
 import AppKit
 
+extension DropTarget {
+    func acceptsTestFocus(_ node:AXUIElement?,bundle:String)->Bool {
+        resolveFocus(node,bundle:bundle) != nil
+    }
+}
+
 @main struct DropCheck {
     @MainActor static func main() {
         let app = NSApplication.shared
         app.setActivationPolicy(.accessory)
+        let queue = DispatchQueue(label:"test.click")
+        var probes = 0, deliveries = 0
+        ClickProbe.resolve(on:queue,until:.now()+1,valid:{ true },read:{ () -> Result<Int,DropError> in
+            probes += 1
+            return probes < 3 ? .failure(.focus) : .success(42)
+        },finish:{ result in
+            precondition((try? result.get()) == 42)
+            deliveries += 1
+        })
+        var moved = 0
+        ClickProbe.resolve(on:queue,until:.now()+1,valid:{ true },read:{ () -> Result<Int,DropError> in
+            .failure(.moved)
+        },finish:{ result in
+            guard case .failure(.moved) = result else { fatalError("Unexpected click result") }
+            moved += 1
+        })
+        var canceled = false
+        ClickProbe.resolve(on:queue,until:.now()+1,valid:{ !canceled },read:{ Result<Int,DropError>.success(42) },
+                           finish:{ _ in fatalError("Canceled click was delivered") })
+        canceled = true
+        var expired = false
+        ClickProbe.resolve(on:queue,until:.now()+0.02,valid:{ true },read:{ () -> Result<Int,DropError> in
+            Thread.sleep(forTimeInterval:0.05)
+            return .success(42)
+        },finish:{ result in
+            guard case .failure(.timeout) = result else { fatalError("Expired click was delivered") }
+            expired = true
+        })
         let scratch = NSPasteboard.withUniqueName()
         let temporary = TemporaryPasteboard(scratch)
         let item = NSPasteboardItem()
@@ -23,6 +57,14 @@ import AppKit
         scratch.setString("New copy",forType:.string)
         temporary.restore()
         precondition(scratch.string(forType:.string) == "New copy")
+        scratch.clearContents()
+        let bitmap = NSPasteboard.PasteboardType("test.talpo.bitmap")
+        let large = Data(repeating:7,count:16*1024*1024)
+        scratch.setData(large,forType:bitmap)
+        precondition(temporary.use("screenshot test",verify:{ true }) { sends += 1 })
+        temporary.restore()
+        precondition(scratch.data(forType:bitmap) == large && sends == 3)
+        print("16 MiB clipboard restored byte-for-byte")
         scratch.clearContents()
         precondition(temporary.use("once",verify:{ true }) {})
         precondition(scratch.string(forType:.string) == "once")
@@ -44,6 +86,8 @@ import AppKit
         w.level = .floating;w.center();w.orderFrontRegardless()
         w.makeFirstResponder(plain)
         DispatchQueue.main.asyncAfter(deadline:.now()+0.5) {
+            precondition(probes == 3 && deliveries == 1 && moved == 1 && expired)
+            print("Transient focus, one delivery, changed target, cancellation and deadline passed")
             precondition(scratch.string(forType:.string) == nil)
             scratch.releaseGlobally()
             print("Private test pasteboard: automatic timeout, original formats, empty board, new copy and overlapping pastes passed")
@@ -71,6 +115,16 @@ import AppKit
             print("Native field:",role(x),first != nil,"Rich editor:",role(y),second != nil,"Secure:",isProtected(secret))
             guard let first,let second,isProtected(secret), editable(secret) == nil,
                   !sameEditor(first,second,at:p1),sameEditor(first,first,at:p1) else { exit(3) }
+            let target = DropTarget(point:p1,process:getpid(),field:first,bounds:rect(first),
+                                    window:element(attr(first,"AXWindow")))
+            precondition(!target.acceptsTestFocus(second,bundle:"com.openai.codex"))
+            precondition(!target.acceptsTestFocus(secret,bundle:"com.openai.codex"))
+            precondition(!target.acceptsTestFocus(nil,bundle:"test.other"))
+            precondition(target.acceptsTestFocus(first,bundle:"com.openai.codex"))
+            let other = DropTarget(point:p2,process:getpid(),field:second,bounds:rect(second),
+                                   window:element(attr(second,"AXWindow")))
+            precondition(!other.acceptsTestFocus(nil,bundle:"com.openai.codex"))
+            print("Explicit focus, missing focus, unrelated editor and secure field checks passed")
             let a = CGRect(x:8,y:20,width:200,height:50)
             let b = CGRect(x:10,y:20,width:201,height:51)
             precondition(TargetCheck.sameBox(a,b,at:.init(x:18,y:25)))

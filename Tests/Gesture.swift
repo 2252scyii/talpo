@@ -22,7 +22,9 @@ extension Controller {
             let e = CGEvent(keyboardEventSource:nil,virtualKey:53,keyDown:true)!
             precondition(!self.handle(.keyDown,e))
         }
+        manualBoard = NSPasteboard.withUniqueName()
         let sample = String(repeating:"Complete transcript. ",count:12)
+        let other = String(repeating:"第二条记录 ✅\n",count:12)
         capture = true
         value = sample
         mouse(.leftMouseUp,inside)
@@ -69,8 +71,9 @@ extension Controller {
                     mouse(.leftMouseUp,inside)
                     precondition(!pending && !capture)
                     for i in 0..<12 { history.save("Line "+String(i)) }
+                    history.save(other)
                     history.save(sample)
-                    precondition(history.entries.count == 10 && history.entries.last == "Line 3")
+                    precondition(history.entries.count == 10 && history.entries.last == "Line 4")
                     let menu = NSMenu()
                     menuNeedsUpdate(menu)
                     precondition(menu.item(withTitle: "Transcription Setting…")?.action == #selector(preferences))
@@ -84,7 +87,7 @@ extension Controller {
                     precondition(choices.map(\.title) == Language.allCases.map(\.rawValue))
                     precondition(choices.filter { $0.state == .on }.map(\.title) == [language.rawValue])
                     guard let list = menu.item(withTitle:"History")?.submenu else { fatalError("Missing History") }
-                    precondition(list.items.count == 12 && list.items[0].title.hasSuffix("…"))
+                    precondition(list.items.count == 13 && list.items[0].title.hasSuffix("…"))
                     precondition(list.items[0].representedObject as? String == sample)
                     let before = NSPasteboard.general.changeCount
                     list.performActionForItem(at:0)
@@ -96,6 +99,19 @@ extension Controller {
                     precondition(pending && hover == nil && clock == nil)
                     completePaste(error:.moved)
                     precondition(!capture && !pending && history.entries.first == sample)
+                    let recovery = NSMenu()
+                    menuNeedsUpdate(recovery)
+                    let index = recovery.indexOfItem(withTitle:"Copy Transcript")
+                    precondition(index >= 0 && manualBoard.string(forType:.string) == nil)
+                    recovery.performActionForItem(at:index)
+                    precondition(manualBoard.string(forType:.string) == sample && !offerCopy)
+                    list.performActionForItem(at:0)
+                    guard let copies = list.item(withTitle:"Copy Text")?.submenu else { fatalError("No direct copy") }
+                    copies.performActionForItem(at:1)
+                    precondition(manualBoard.string(forType:.string) == other && !capture && !pending)
+                    precondition(before == NSPasteboard.general.changeCount)
+                    manualBoard.releaseGlobally()
+                    print("Manual copy after focus failure and full multiline History copy passed")
                     list.performActionForItem(at:list.items.count-1)
                     precondition(history.entries.isEmpty && m.recent.isEmpty)
                     print("Release, blank click, drag, Esc, one-shot paste and history recall, failure and clearing passed")
