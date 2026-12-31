@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta name="description" content="Set up talpo for iPhone, dictate with the Action Button, fix copy issues and contact support.">
+<title>Support · talpo for iPhone</title>
+<style>
+:root{color-scheme:light dark;--paper:#fff;--ink:#191a19;--dim:#5a605e;--line:#e5e7e5;--shade:#f6f7f5;--lime:#bdff53;--muted:#edfad6;--green:#315507}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:17px/1.57 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased}
+main,header,footer{max-width:740px;margin:auto;padding-inline:clamp(20px,5vw,44px)}
+header,nav,footer{display:flex;align-items:center;justify-content:space-between;gap:12px}
+header{padding-block:20px}
+svg{display:block;width:94px;height:auto}
+nav{gap:clamp(8px,3vw,16px);font-size:15px;font-weight:500}
+nav a,nav span{display:inline-flex;align-items:center;min-height:44px;text-decoration:none}
+nav span{font-weight:650;border-bottom:2px solid var(--ink)}
+nav a{color:var(--dim)}
+svg{max-width:100%}
+@media(max-width:300px){header{flex-wrap:wrap}}
+a{color:inherit;text-underline-offset:3px;overflow-wrap:anywhere}
+a:hover{text-decoration:underline;text-decoration-thickness:1.5px}
+a:focus-visible,summary:focus-visible{outline:3px solid var(--green);outline-offset:4px;border-radius:3px}
+.headline{margin:42px 0 36px}
+.eyebrow{font-size:14px;font-weight:620;color:var(--dim);display:flex;align-items:center;gap:9px}
+.eyebrow:before{content:"";width:9px;height:9px;background:var(--lime);box-shadow:0 0 0 1px #171d0730 inset;border-radius:50%}
+h1,h2{letter-spacing:-.036em;font-weight:680;line-height:1.13;text-wrap:balance}
+h1{font-size:clamp(36px,7.8vw,56px);margin:10px 0 16px}
+h2{font-size:clamp(23px,4.8vw,28px);margin:0 0 15px}
+h3{font-size:18px;margin:22px 0 6px;letter-spacing:-.015em}
+p,ul,ol{margin:0 0 13px}
+p:last-child,ol:last-child,ul:last-child{margin-bottom:0}
+.lead{color:var(--dim);font-size:clamp(18px,3.3vw,21px);line-height:1.43;letter-spacing:-.014em}
+.fine{font-size:14px;color:var(--dim);line-height:1.48}
+section{border-top:1px solid var(--line);padding:28px 0 31px}
+strong{font-weight:630}
+ul{padding-inline-start:21px}
+li+li{margin-top:13px}
+ol{list-style:none;counter-reset:step;padding:0}
+ol li{counter-increment:step;position:relative;padding-left:38px}
+ol li:before{content:counter(step);display:grid;place-content:center;position:absolute;left:0;top:1px;font-size:14px;font-weight:660;line-height:1;width:25px;height:25px;border-radius:50%;background:var(--ink);color:var(--paper);font-variant-numeric:tabular-nums}
+.tip,.inbox{padding:17px 20px;border-radius:17px}
+.tip{margin-top:19px;background:var(--muted);color:var(--green)}
+.inbox{background:var(--shade);margin-top:5px;border:none}
+details{border-bottom:1px solid var(--line)}
+details:last-child{border:0}
+summary{display:flex;align-items:center;justify-content:space-between;gap:16px;cursor:pointer;font-weight:580;line-height:1.34;min-height:56px;list-style:none;padding:16px 0;letter-spacing:-.012em}
+summary::-webkit-details-marker{display:none}
+summary:after{content:"+";font-size:22px;font-weight:400;color:var(--dim)}
+details[open] summary:after{content:"−"}
+details p{color:var(--dim);padding:0 18px 19px 0}
+footer{padding-block:34px max(48px,env(safe-area-inset-bottom));color:var(--dim);font-size:14px;flex-wrap:wrap}
+@media(prefers-color-scheme:dark){:root{--paper:#121312;--ink:#f6f7f5;--dim:#b8bdb7;--line:#343534;--shade:#20221f;--green:#d6f5a3;--muted:#233219}svg{filter:invert(1)}}
+@media(max-width:360px){svg{width:72px}header{gap:6px}nav{font-size:14px}}
+@media print{header nav{display:none}*{break-inside:auto}details,li{break-inside:avoid}details>p{display:block!important}body{font-size:12pt}}
+</style>
+</head>
+<body>
+<header>
+  <svg xmlns="http://www.w3.org/2000/svg" width="1400" height="400" viewBox="0 0 1400 400" role="img" aria-label="talpo">
+  <title>talpo</title>
+  <g fill="#000000" fill-rule="evenodd">
+    <path id="symbol" d="M123.312 279.084C107.26 295.4 72.98 324.6 45.32 329.612C31.408 332.14 22.184 345.468 24.712 359.38C27.24 373.292 40.568 382.516 54.48 379.988C89.308 373.656 130.812 346.588 166.704 307.768Q206.804 323.176 259.312 311.82Q313.544 300.316 349.852 266.712Q384.232 234.892 394.332 191.616Q404.416 148.392 387.02 108.864Q368.776 67.408 326.092 44.292Q287.236 22.324 236.2 19.856Q187.396 17.496 141.832 33.676Q93.304 50.912 62.692 84.404Q27.844 122.528 24.36 173.04C23.388 187.144 34.036 199.368 48.14 200.34C62.244 201.312 74.468 190.664 75.44 176.56Q80.032 109.956 158.968 81.924Q195.012 69.124 233.728 70.996Q272.624 72.876 301.708 89.308Q328.972 104.08 340.156 129.488Q350.676 153.388 344.468 179.984Q337.94 207.976 315.072 229.136Q289.12 253.16 248.488 261.78Q221.684 267.572 200.76 264.14Q228.452 221.78 229.608 189.788Q230.48 165.648 216.196 150.284Q201.452 134.424 175.064 133.228Q127.876 131.08 106.24 168.9Q87.504 201.656 101.18 241.596Q108.592 263.232 123.312 279.084ZM156.364 238.452Q152.136 232.352 149.62 225.004Q143.444 206.976 150.684 194.324Q156.792 183.648 172.736 184.372Q175.66 184.504 177.7 184.6Q178.54 184.64 178.44 187.94Q177.776 206.332 156.364 238.452Z"/>
+    <path id="t" d="M551.0315 100.712L553.6485 70.8C554.76 58.096 545.3647 47.8 532.6607 47.8C519.9567 47.8 508.76 58.096 507.6485 70.8L504.669 104.856Q493.6863 106.304 483.2629 108.172C470.5641 110.444 461.2323 122.42 462.4111 134.916C463.5898 147.412 474.8407 155.7 487.5355 153.428Q493.9439 152.28 500.605 151.308L494.7002 218.8Q490.667 264.9 515.0731 282.752Q539.3965 300.544 584.0425 284.336C596.3287 279.876 603.5125 266.62 600.0932 254.724C596.674 242.828 583.945 236.804 571.6588 241.264Q550.2051 249.056 544.4533 244.848Q538.7842 240.7 540.7002 218.8L547.0018 146.772Q564.8229 145.8 584.0869 145.8C596.7909 145.8 607.9876 135.504 609.0991 122.8C610.2105 110.096 600.8153 99.8 588.1113 99.8Q568.9553 99.8 551.0315 100.712Z"/>
+    <path id="a" d="M768.2128 116.288Q748.4574 102.2 721.9014 102.2C671.3814 102.2 627.4659 146.04 622.85 198.8C618.2341 251.56 654.4785 295.4 704.9985 295.4Q732.6465 295.4 755.5943 280.132C759.2507 285.98 765.7485 289.8 773.4885 289.8C786.1925 289.8 797.3893 279.504 798.5007 266.8L810.7491 126.8C811.8606 114.096 802.4654 103.8 789.7614 103.8C780.8694 103.8 772.7161 108.844 768.2128 116.288ZM717.9469 147.4C742.9869 147.4 761.3241 170.52 758.85 198.8C756.3758 227.08 733.993 250.2 708.953 250.2C683.913 250.2 665.5758 227.08 668.05 198.8C670.5241 170.52 692.9069 147.4 717.9469 147.4Z"/>
+    <path id="l" d="M833.797 178.968Q836.8606 124.2 858.1893 79.112Q885.3969 21.6 925.7529 21.6Q971.6929 21.6 974.9609 60.92Q977.0676 86.264 955.9523 123.472C938.7664 153.76 906.5218 193.452 877.7336 215.172Q880.7371 233.008 888.6778 243.288Q901.4192 259.776 932.3408 244.076C943.1617 238.58 955.6497 242.512 960.245 252.852C964.8364 263.192 959.7817 276.024 948.9605 281.524Q886.7123 313.12 854.1189 270.936C838.715 251 831.4858 220.244 833.797 178.968ZM877.8334 160.264C893.4088 143.72 908.9814 123.368 919.3332 105.128Q933.5399 80.088 932.5409 68.052Q932.2034 64 922.0434 64Q910.7794 64 896.4189 94.364Q882.2407 124.336 877.8334 160.264Z"/>
+    <path id="p" d="M1041.9248 116.288Q1064.1454 102.2 1090.7014 102.2C1141.2214 102.2 1177.4659 146.04 1172.85 198.8C1168.2341 251.56 1124.3185 295.4 1073.7985 295.4Q1048.8385 295.4 1029.8873 282.956L1024.3016 346.8C1023.1902 359.504 1011.9934 369.8 999.2894 369.8C986.5854 369.8 977.1902 359.504 978.3016 346.8L997.5491 126.8C998.6606 114.096 1009.8574 103.8 1022.5614 103.8C1031.4534 103.8 1038.7241 108.844 1041.9248 116.288ZM1086.7469 147.4C1061.7069 147.4 1039.3241 170.52 1036.85 198.8C1034.3758 227.08 1052.713 250.2 1077.753 250.2C1102.793 250.2 1125.1758 227.08 1127.65 198.8C1130.1241 170.52 1111.7869 147.4 1086.7469 147.4Z"/>
+    <path id="o" d="M1293.5014 102.2C1344.0214 102.2 1380.2659 146.04 1375.65 198.8C1371.0341 251.56 1327.1185 295.4 1276.5985 295.4C1226.0785 295.4 1189.8341 251.56 1194.45 198.8C1199.0659 146.04 1242.9814 102.2 1293.5014 102.2ZM1289.5469 147.4C1264.5069 147.4 1242.1241 170.52 1239.65 198.8C1237.1758 227.08 1255.513 250.2 1280.553 250.2C1305.593 250.2 1327.9758 227.08 1330.45 198.8C1332.9241 170.52 1314.5869 147.4 1289.5469 147.4Z"/>
+  </g>
+</svg>
+  <nav aria-label="Main"><span aria-current="page">Support</span> <a href="privacy.html">Privacy</a></nav>
+</header>
+<main>
+<div class="headline">
+  <div class="eyebrow">talpo for iPhone</div>
+  <h1>How can we help?</h1>
+  <p class="lead">Start with a short sentence in talpo. Once that works, you can set up the Action Button on a compatible iPhone.</p>
+  <p class="fine">Requires iOS 26 or later. Most controls are in English.</p>
+</div>
+<section>
+  <h2>Dictate your first message</h2>
+  <ol>
+    <li>Open talpo and choose a language at the top left of the text area.</li>
+    <li>Tap the microphone, allow access and wait for <strong>Listening</strong>. The first time you use a language, your iPhone may need to download a speech model from Apple.</li>
+    <li>Say a sentence, then tap the green square to stop. When you see <strong>Copied</strong>, open a text field in another app and choose <strong>Paste</strong>.</li>
+  </ol>
+  <p class="tip">To review before copying, turn off <strong>Auto-copy</strong> in talpo Settings. Scroll through the transcript and tap <strong>Copy</strong> for the full text.</p>
+</section>
+<section id="action-button">
+  <h2>Use the Action Button</h2>
+  <ol>
+    <li>Dictate once in talpo using your chosen language. Allow Live Activities for talpo in iPhone Settings. Leave <strong>Auto-copy</strong> on for automatic copying.</li>
+    <li>Open talpo Settings with the sliders button. Tap <strong>Add talpo Toggle</strong>. Confirm <strong>Add Shortcut</strong> in Apple’s Shortcuts app.</li>
+    <li>In iPhone Settings, choose <strong>Action Button → Shortcut</strong> and select <strong>talpo Toggle</strong>. Leave Settings before testing.</li>
+    <li>With your iPhone unlocked, press and hold the Action Button to start. Release and speak. <strong>Press and hold again to finish.</strong> If prompted, allow the shortcut to run and copy your text.</li>
+    <li>Wait for <strong>Copied</strong> and paste into the app of your choice. Wait for the checkmark to disappear before starting again.</li>
+  </ol>
+  <p class="tip">Choose <strong>talpo Toggle</strong> by name. It uses Shortcuts to copy your text in the background. The separate <strong>Toggle Dictation</strong> action may be unable to copy in the background.</p>
+</section>
+<section id="answers">
+  <h2>Common questions</h2>
+  <details>
+    <summary>Recording didn’t start. What should I do?</summary>
+    <p>Leave the Action Button settings screen. Wait for any call or other recording to end. Open talpo and try the microphone once. If needed, enable microphone access and Live Activities in iPhone Settings. After a shortcut error, check <strong>Last shortcut error</strong> in talpo Settings.</p>
+  </details>
+  <details>
+    <summary>Why can’t I paste my last sentence?</summary>
+    <p>Open talpo and tap <strong>Copy</strong> if you see your result. If you save history, tap the clock icon and choose the matching entry to copy it. Check that <strong>Auto-copy</strong> is on and that Shortcuts has permission to copy. Paste into a text field on the same iPhone.</p>
+  </details>
+  <details>
+    <summary>What does Added mean?</summary>
+    <p>talpo shows <strong>Added</strong> after a successful copy through the shortcut. It cannot detect later deletion or reassignment. Tap the <strong>Added</strong> menu for <strong>Add Again</strong> or <strong>Replay Tutorial</strong>. If your shortcut works, keep it.</p>
+  </details>
+  <details>
+    <summary>When does dictation stop?</summary>
+    <p>Each session has a two-minute limit. In the app, dictation also stops if no words are recognized in the first 12 seconds. <strong>Stop after silence</strong> is off by default. Enable it in Settings to choose a pause of 1 to 5 seconds for in-app dictation or <strong>Open and Dictate</strong>. With <strong>talpo Toggle</strong>, a pause does not end dictation. Press and hold again to finish.</p>
+  </details>
+  <details>
+    <summary>Which languages can I use offline?</summary>
+    <p>Choose English (US), Mandarin, Japanese, Korean, Spanish, French, German, Italian or Portuguese (Brazil). Availability depends on your device. Once the selected model is available on your iPhone, dictation works on the device. If a model is missing, connect to the internet and try that language in talpo first.</p>
+  </details>
+  <details>
+    <summary>How does punctuation work?</summary>
+    <p>In Mandarin, talpo omits the final period. It keeps punctuation between sentences, question marks, exclamation marks and ellipses. For all other languages, it keeps the punctuation supplied by the speech recognizer. To edit a result, paste it into another app.</p>
+  </details>
+  <details>
+    <summary>How do I switch between light and dark mode?</summary>
+    <p>In talpo Settings, tap the moon or sun at the top left. talpo follows your iPhone’s appearance until you choose a mode, then remembers your choice.</p>
+  </details>
+  <details>
+    <summary>How do I clear my text or history?</summary>
+    <p>Hold the copy button and choose <strong>Dismiss text</strong> to clear the current result from the screen. To clear saved entries, choose <strong>History → Clear → Delete all transcripts</strong>. To stop saving them, turn off <strong>Save history</strong> and confirm deletion. Copies you already made remain separate.</p>
+  </details>
+  <details>
+    <summary>Which microphone does talpo use with headphones?</summary>
+    <p>When music plays on Bluetooth headphones, talpo may use the iPhone microphone to keep stereo playback going. Keep the phone nearby. Changing audio devices or taking a call can interrupt dictation. Check the result before pasting.</p>
+  </details>
+</section>
+<section class="inbox" id="contact">
+  <h2>Contact support</h2>
+  <p>Email <a href="mailto:2252s.cyii@gmail.com">2252s.cyii@gmail.com</a> with your iPhone model, iOS version, talpo version, dictation language and the steps that led to the issue.</p>
+  <p>If you used the Action Button, include the shortcut name and any error message. Please leave out recordings, private transcripts and other sensitive details.</p>
+</section>
+</main>
+<footer><span>© 2026 Cyii</span><a href="privacy.html">Privacy policy</a></footer>
+</body>
+</html>
