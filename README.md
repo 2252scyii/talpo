@@ -1,25 +1,28 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="Brand/talpo-logo-white.svg">
-    <img src="Brand/talpo-logo-black.svg" width="190" alt="talpo">
+    <img src="Brand/talpo-logo-black.svg" width="180" alt="talpo">
   </picture>
 </p>
 
-<h2 align="center">Speak naturally. Place anywhere.</h2>
+<p align="center">
+  <strong>On-device dictation for Mac · 9 languages</strong>
+</p>
 
 <p align="center">
-  Dictate in nine languages on your Mac. Release the mouse, move to an editor and click to paste.
+  <img src="docs/demo.gif" width="640" alt="Hold the left mouse button and say “Coffee at 3?” Release to move the transcript with the cursor, then click the message field to paste.">
+</p>
+
+<p align="center">
+  Hold the left mouse button for 1.5 seconds, then speak.<br>
+  Release and your words follow the cursor. Click a text field to paste.
 </p>
 
 <p align="center">
   <a href="#get-started">Get started</a> ·
-  <a href="docs/guide.md">User guide</a> ·
+  <a href="docs/guide.md">Guide</a> ·
   <a href="https://github.com/2252scyii/talpo/releases">Releases</a> ·
-  <a href="https://github.com/2252scyii/talpo/issues/new?template=bug.yml">Report a bug</a>
-</p>
-
-<p align="center">
-  <img src="docs/demo.gif" width="560" alt="A transcript follows the pointer, becomes a paste hint over an editor, then lands in the message field.">
+  <a href="https://github.com/2252scyii/talpo/issues/new?template=bug.yml">Report&nbsp;a&nbsp;bug</a>
 </p>
 
 ## Get started
