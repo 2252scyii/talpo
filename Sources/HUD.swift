@@ -87,12 +87,11 @@ final class Bubble: NSView {
         timer?.invalidate()
         let reduced = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
         phase = 0
-        guard !reduced && (next == .finish || next == .record) else { return }
+        guard !reduced && next == .finish else { return }
         let start = CACurrentMediaTime()
         let t = Timer(timeInterval:1.0/60,repeats:true) { [weak self] t in
             guard let self else { t.invalidate(); return }
             self.phase = CACurrentMediaTime()-start
-            if next == .record && self.phase >= 0.22 { t.invalidate() }
             self.needsDisplay = true
         }
         timer = t
@@ -105,7 +104,7 @@ final class Bubble: NSView {
         phase = 0; mode = .notice
         overEditor = false; emphasis = 0; exitScale = 1
         body = ""; label = ""; lines = nil
-        levels = Array(repeating:0.1,count:7)
+        levels = Array(repeating:0,count:7)
     }
     static let instruction = "Click the field to paste"
     private(set) var overEditor = false
@@ -164,10 +163,10 @@ final class Bubble: NSView {
     }
     var label = ""
     var body = ""
-    var levels = Array(repeating:CGFloat(0.1), count:7)
+    var levels = Array(repeating:CGFloat(0), count:7)
     func receive(_ power: Double) {
         levels.removeFirst()
-        levels.append(min(1,max(0.11,CGFloat(sqrt(power*9)))))
+        levels.append(min(1,CGFloat(sqrt(power*9))))
         needsDisplay = true
     }
     func update(_ m:BubbleMode,_ title:String,_ text:String, overEditor:Bool) {
@@ -241,10 +240,7 @@ final class Bubble: NSView {
         fg.setFill()
         if mode == .record {
             for (i,p) in levels.enumerated() {
-                // The first frame already contains both waveform and label.
-                // A short pulse yields to measured audio, never gating live text.
-                let pulse = phase > 0 && phase < 0.22 ? sin(.pi * phase / 0.22) : 0
-                let h = 2+16*max(p,pulse*(i % 2 == 0 ? 0.32 : 0.65))
+                let h = 2 + 16 * p
                 NSBezierPath(roundedRect:.init(x:12+CGFloat(i)*3,y:center-h/2,width:1.9,height:h),xRadius:0.95,yRadius:0.95).fill()
             }
         } else if mode == .finish {

@@ -67,6 +67,8 @@ final class Controller: NSObject,NSApplicationDelegate,NSMenuDelegate {
     private var attempt = 0
     private var value = ""
     private var started: TimeInterval = 0
+    private var audioStatus = CaptureStatus()
+    private var timedOut = false
     private var finishing = false
     private var ready = false
     private var released = false
@@ -222,7 +224,7 @@ final class Controller: NSObject,NSApplicationDelegate,NSMenuDelegate {
         return list
     }
     private func updateIcon() {
-        if m.enabled && !(capture && !released) {
+        if m.enabled && !(capture && !released && audioStatus.phase == .listening) {
             status.button?.image = TalpoArt.menuIcon
         } else {
             let icon = m.enabled ? "waveform.circle.fill" : "pause.circle"
@@ -431,8 +433,9 @@ final class Controller: NSObject,NSApplicationDelegate,NSMenuDelegate {
         if !ax && !m.issue.isEmpty { m.issue = "" }
         if m.access != ax { m.access = ax }
         if !m.mic || !m.access || !m.loaded || !m.enabled {
-            if !mic && capture { cancel(false) }
-            if tap != nil { cancel(false); uninstallTap() }
+            if !mic && capture && !released { fail(VoiceError.permission.localizedDescription) }
+            else if tap != nil { cancel(false) }
+            if tap != nil { uninstallTap() }
             if m.mic && m.loaded && m.enabled && local == nil { installLocal() }
             if !m.mic || !m.enabled { removeLocal() }
             return
@@ -577,6 +580,11 @@ final class Controller: NSObject,NSApplicationDelegate,NSMenuDelegate {
               m.enabled, m.mic, let format else { disarm(); return }
         if let p = CGEvent(source:nil)?.location { hold.moved(p) }
         guard hold.origin != nil else { disarm(); return }
+        guard AVCaptureDevice.authorizationStatus(for:.audio) == .authorized else {
+            disarm()
+            hud.toast(VoiceError.permission.localizedDescription)
+            return
+        }
         let warmed = primed
         primed = nil
         capture = true
@@ -588,14 +596,17 @@ final class Controller: NSObject,NSApplicationDelegate,NSMenuDelegate {
         released = false
         finishing = false
         ready = false
-        hud.show(.record,"Listening…")
+        timedOut = false
+        audioStatus = CaptureStatus()
+        showCapture()
         updateIcon()
         let voice = warmed ?? Voice(format:format,language:language)
         fallback = nil
         clip = m.cloud ? Clip() : nil
         // Capture the chosen provider at press time. No local clip may be
         // repurposed for a network request, even if settings change mid-press.
-        localClip = m.provider == .local && language == .mandarin && m.localEnhanced ? Clip() : nil
+        localClip = m.provider == .local && language == .mandarin && format.sampleRate == 16000
+            && format.channelCount == 1 && format.commonFormat == .pcmFormatInt16 ? Clip() : nil
         localResult = nil
         voice.clip = localClip ?? clip
         voice.vocabulary = CloudSetup.vocabulary(m.localTerms)
@@ -611,7 +622,7 @@ final class Controller: NSObject,NSApplicationDelegate,NSMenuDelegate {
                     guard let self, self.sequence == id, self.live != nil, !self.ready,
                           self.streamingText != text else { return }
                     self.streamingText = text
-                    if !self.released && !self.finishing { self.hud.show(.record,"",text) }
+                    if !self.released && !self.finishing { self.showCapture() }
                 }
                 stream.result = { [weak self] text,error in
                     guard let self, self.sequence == id, self.live != nil, !self.ready else { return }
@@ -627,7 +638,7 @@ final class Controller: NSObject,NSApplicationDelegate,NSMenuDelegate {
                         self.fallback = self.m.cloudMessage + " · Using local text"
                         self.streamingText = ""
                         if self.localDone { self.freeze() }
-                        else if !self.finishing && !self.released { self.hud.show(.record,"Listening…",self.value) }
+                        else if !self.finishing && !self.released { self.showCapture() }
                     }
                 }
             } else {
@@ -636,18 +647,15 @@ final class Controller: NSObject,NSApplicationDelegate,NSMenuDelegate {
             }
         }
         session = voice
-        voice.onLevel = { [weak self] level in
-            guard let self, self.sequence == id, !self.finishing, !self.ready else { return }
-            self.hud.level(level)
-        }
         voice.onText = { [weak self] text in
             guard let self, self.sequence == id, !self.ready, !text.isEmpty, text != self.value else { return }
             self.value = text
             if !self.streamingText.isEmpty || self.finishing { return }
-            if !self.released { self.hud.show(.record,"",text) }
+            if !self.released { self.showCapture() }
         }
         voice.onEnd = { [weak self] error in
             guard let self, self.sequence == id, !self.ready else { return }
+            if let voice = self.session { self.audioStatus = voice.captured }
             self.session = nil
             self.localDone = true
             if let stream = self.live {
@@ -655,7 +663,10 @@ final class Controller: NSObject,NSApplicationDelegate,NSMenuDelegate {
                 stream.finish()
                 return
             }
-            if let error, self.value.isEmpty, self.localJob == nil, self.localResult == nil { self.fail("Dictation failed. Check the microphone."); NSLog("talpo: %@",error.localizedDescription); return }
+            if error != nil, self.value.isEmpty, self.localJob == nil, self.localResult == nil {
+                self.fail(self.audioStatus.heardSignal ? "Transcription failed. Try again." : self.audioStatus.emptyMessage())
+                return
+            }
             self.freeze()
         }
         do {
@@ -664,6 +675,36 @@ final class Controller: NSObject,NSApplicationDelegate,NSMenuDelegate {
             startTracking()
         } catch { fail("Microphone unavailable. Check Sound settings.") }
     }
+    private func showCapture() {
+        guard capture, !released, !ready, !finishing else { return }
+        let text = streamingText.isEmpty ? value : streamingText
+        switch audioStatus.phase {
+        case .starting: hud.show(.finish,"Starting mic…")
+        case .reconnecting: hud.show(.finish,"Reconnecting mic…")
+        case .waiting where text.isEmpty: hud.show(.finish,"Speak now…")
+        case .listening, .waiting: hud.show(.record,"Listening…",text)
+        case .failed: break
+        }
+    }
+
+    private func checkMicrophone() {
+        guard let session, !ready && !finishing else { return }
+        let previous = audioStatus
+        audioStatus = session.pollInput()
+        if case .failed(let reason) = audioStatus.phase {
+            if audioStatus.heardSignal {
+                // Keep whatever was captured before the disconnect.
+                endListening()
+            } else { fail(reason.localizedDescription) }
+            return
+        }
+        if audioStatus.phase != previous.phase {
+            updateIcon()
+            showCapture()
+        }
+        if audioStatus.frames != previous.frames { hud.level(audioStatus.level) }
+    }
+
     private func startTracking() {
         // Let Codex publish its web controls while we listen, before the
         // first hover or the first click on a recalled transcript.
@@ -684,35 +725,44 @@ final class Controller: NSObject,NSApplicationDelegate,NSMenuDelegate {
             // A missed mouse-up must not keep the microphone open.
             if now-started > 0.3 && !CGEventSource.buttonState(.hidSystemState,button:.left) {
                 endListening()
-            }
+            } else { checkMicrophone() }
         } else if ready && !pending {
             track(NSEvent.mouseLocation)
         }
     }
 
     private func endListening() {
+        guard !released else { return }
         released = true
         disarm()
+        // Seal synchronously on mouse-up, before any delayed device startup
+        // or recognition completion can observe a still-open session.
+        if let session {
+            session.stopInput()
+            audioStatus = session.captured
+        }
         let id = sequence
         DispatchQueue.main.async { [weak self] in
             guard let self, self.sequence == id, self.capture else { return }
             self.updateIcon()
             if self.ready { self.track(NSEvent.mouseLocation) }
-            else { self.finishRecording() }
         }
-    }
-
-    private func finishRecording() {
         guard !finishing && !ready else { return }
         finishing = true
-        session?.stopInput()
+        if !audioStatus.heardSignal && value.isEmpty && streamingText.isEmpty {
+            fail(audioStatus.emptyMessage())
+            return
+        }
         if let audio = localClip?.takePCM() { refine(audio) }
         localClip = nil
         live?.finish()
         hud.show(.finish,"Finishing…",live == nil ? value : streamingText)
-        let id = sequence
-        DispatchQueue.main.asyncAfter(deadline:.now()+2) { [weak self] in
+        // A cold on-device model can still be preparing at release. Keep
+        // the fast preview path, but allow a first result to arrive later.
+        let timeout:TimeInterval = value.isEmpty && audioStatus.heardSignal ? 10 : 2
+        DispatchQueue.main.asyncAfter(deadline:.now()+timeout) { [weak self] in
             guard let self, self.sequence == id, self.finishing, self.remote == nil, !self.ready else { return }
+            self.timedOut = true
             self.session?.cancel()
             self.session = nil
             self.live?.cancel()
@@ -730,7 +780,7 @@ final class Controller: NSObject,NSApplicationDelegate,NSMenuDelegate {
             if self.localDone { self.freeze() }
         }
         localJob = job
-        let timeout = min(7.0,1.4+Double(audio.count)/32000*0.06)
+        let timeout = min(7.0,(value.isEmpty ? 4.0 : 1.4)+Double(audio.count)/32000*0.06)
         DispatchQueue.main.asyncAfter(deadline:.now()+timeout) { [weak self] in
             guard let self,self.sequence == id, self.localJob === job else { return }
             job.cancel()
@@ -744,7 +794,7 @@ final class Controller: NSObject,NSApplicationDelegate,NSMenuDelegate {
             value = LocalASR.choose(result,preview:value)
             localResult = nil
         }
-        guard !value.isEmpty else { fail("No speech detected. Try again."); return }
+        guard !value.isEmpty else { fail(audioStatus.emptyMessage(timedOut:timedOut)); return }
         guard let audio = clip, m.cloud else { markReady(); return }
         clip = nil
         guard let wav = audio.take() else { useLocal("Recording too long"); return }
