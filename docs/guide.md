@@ -12,6 +12,14 @@ The Universal 2 download includes both architectures. On Intel Macs and on Apple
 
 The talpo menu has independent shortcuts to the missing permissions. Apple controls the language of its own privacy prompts.
 
+## Updates
+
+Choose **Check for Updates…** in the menu bar to check GitHub now. If there’s a new version, **Open GitHub Release** takes you to the download page. Open the Universal DMG, save any history you need, quit talpo and replace your copy in Applications.
+
+Starting in v1.9.7, talpo checks when it launches or wakes if at least 24 hours have passed since the last attempt. It also checks every 24 hours while running. A manual check restarts that interval. A background check only changes **View Releases…** to **Update Available (vX.Y.Z)** when there’s a new version. If the network is unavailable, the last known update stays in the menu. You can check again manually at any time.
+
+The check uses GitHub’s public Releases API and compares versions locally. Only the last attempt time and any newer release tag are saved in your Mac’s preferences. There are no tracking identifiers or automatic installs.
+
 ## Dictate
 
 1. Hold the left mouse button still on an empty area for 1.5 seconds. A ring fills beside the pointer. Keep holding through **Starting mic…** and speak when you see **Speak now…** or the waveform. The waveform shows the input reaching the speech engine. Releasing before activation cancels without recording. Pauses between phrases keep the microphone open.

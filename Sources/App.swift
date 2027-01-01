@@ -23,6 +23,8 @@ final class Controller: NSObject,NSApplicationDelegate,NSMenuDelegate {
     let m = Model()
     private var window:NSWindow!
     private var status:NSStatusItem!
+    @MainActor private lazy var updates = UpdateChecker()
+    private var updateNotice: NSPopover?
     private let hud = HUD()
     private var history = TranscriptHistory()
     private var manualBoard = NSPasteboard.general
@@ -114,6 +116,8 @@ final class Controller: NSObject,NSApplicationDelegate,NSMenuDelegate {
         RunLoop.main.add(timer,forMode:.common)
         NSWorkspace.shared.notificationCenter.addObserver(self,selector:#selector(sleepNow),name:NSWorkspace.willSleepNotification,object:nil)
         NSWorkspace.shared.notificationCenter.addObserver(self,selector:#selector(sleepNow),name:NSWorkspace.sessionDidResignActiveNotification,object:nil)
+        NSWorkspace.shared.notificationCenter.addObserver(self,selector:#selector(checkIfDue),name:NSWorkspace.didWakeNotification,object:nil)
+        checkIfDue()
         show()
     }
 
@@ -232,6 +236,44 @@ final class Controller: NSObject,NSApplicationDelegate,NSMenuDelegate {
             status.button?.image?.isTemplate = true
         }
     }
+    @MainActor @objc private func checkIfDue() {
+        Task { await updates.check() }
+    }
+
+    @MainActor @objc private func checkForUpdates() {
+        guard let button = status.button else { return }
+        updateNotice?.close()
+        let notice = NSPopover()
+        notice.behavior = .transient
+        notice.animates = !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        notice.presentUpdate(Text("Checking for updates…"))
+        updateNotice = notice
+        notice.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
+        Task {
+            await updates.check { [weak notice] result in
+                // Closing the popover dismisses this check's feedback for good.
+                guard let notice, notice.isShown else { return }
+                let text: String
+                switch result {
+                case .available(let release):
+                    let view = VStack(spacing: 12) {
+                        Text("talpo \(release.label) is available").fontWeight(.medium)
+                        Button("Open GitHub Release") { [weak notice] in
+                            notice?.close()
+                            NSWorkspace.shared.open(release.page)
+                        }
+                    }
+                    notice.presentUpdate(view)
+                    return
+                case .current: text = "talpo is up to date."
+                case .failed: text = "Couldn’t check for updates. Try again later."
+                }
+                notice.presentUpdate(Text(text))
+                DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [weak notice] in notice?.close() }
+            }
+        }
+    }
+
     // Feedback is deliberately user-initiated. Do not include a transcript,
     // clipboard data, workspace identifier or credentials in any URL.
     private func projectLink(_ key: String, host: String) -> URL? {
@@ -240,17 +282,21 @@ final class Controller: NSObject,NSApplicationDelegate,NSMenuDelegate {
               url.user == nil, url.password == nil else { return nil }
         return url
     }
-    private func addCommunityLinks(to menu: NSMenu) {
+    @MainActor private func addCommunityLinks(to menu: NSMenu) {
         let repository = projectLink("TalpoRepository", host: "github.com")
         let invite = projectLink("TalpoDiscord", host: "discord.gg")
             ?? projectLink("TalpoDiscord", host: "discord.com")
-        guard repository != nil || invite != nil else { return }
         func link(_ title: String, _ url: URL) {
             let row = menu.addItem(withTitle: title, action: #selector(openCommunityLink(_:)), keyEquivalent: "")
             row.target = self
             row.representedObject = url
         }
-        if let repository { link("View Releases…", repository.appendingPathComponent("releases")) }
+        menu.addItem(withTitle: "Check for Updates…", action: #selector(checkForUpdates), keyEquivalent: "").target = self
+        if let release = updates.available {
+            link("Update Available (\(release.label))", release.page)
+        } else if let repository {
+            link("View Releases…", repository.appendingPathComponent("releases"))
+        }
         if let invite { link("Join Discord…", invite) }
         if let repository {
             var form = URLComponents(url: repository.appendingPathComponent("issues/new"), resolvingAgainstBaseURL: false)
@@ -989,5 +1035,13 @@ final class Controller: NSObject,NSApplicationDelegate,NSMenuDelegate {
         clock?.invalidate(); clock = nil
         updateIcon()
         if feedback { hud.toast("Canceled") } else if !keepExit { hud.hide() }
+    }
+}
+
+private extension NSPopover {
+    func presentUpdate<Content: View>(_ content: Content) {
+        let host = NSHostingController(rootView: content.padding().fixedSize())
+        contentViewController = host
+        contentSize = host.view.fittingSize
     }
 }

@@ -4,6 +4,8 @@ cd "$(dirname "$0")"
 out="$(mktemp -d)"
 trap 'rm -rf "$out"' EXIT
 source Native/prepare.sh
+swiftc -swift-version 5 -target "$(uname -m)-apple-macosx$minimum" Sources/Updates.swift Tests/UpdateTests.swift -o "$out/update-tests"
+"$out/update-tests"
 prepare_native "$out" "$(uname -m)"
 ln -s "$assets" "$out/SenseVoice"
 say -v Tingting -r 200 -o "$out/trial.aiff" '你好，今天下午三点我们开会。请帮我把这段文字放到输入框里。'
@@ -26,7 +28,7 @@ swiftc "${swift_flags[@]}" -parse-as-library "$out/Editors.swift" -o "$out/edito
 "$out/editor-test"
 sed 's/@main struct talpo/struct talpo/' Sources/App.swift > "$out/GestureTest.swift"
 cat Tests/Gesture.swift >> "$out/GestureTest.swift"
-swiftc "${swift_flags[@]}" -parse-as-library Sources/{Art,Drop,HUD,Home}.swift "${speech[@]}" "$out/GestureTest.swift" "${native[@]}" -o "$out/gesture-test"
+swiftc "${swift_flags[@]}" -parse-as-library Sources/{Art,Drop,HUD,Home,Updates}.swift "${speech[@]}" "$out/GestureTest.swift" "${native[@]}" -o "$out/gesture-test"
 "$out/gesture-test"
 swiftc "${swift_flags[@]}" Sources/{Art,HUD}.swift Tests/Motion.swift -o "$out/motion"
 (cd "$out" && ./motion)
