@@ -12,32 +12,7 @@ extension DropTarget {
         app.setActivationPolicy(.accessory)
         let queue = DispatchQueue(label:"test.click")
         var probes = 0, deliveries = 0
-        ClickProbe.resolve(on:queue,until:.now()+1,valid:{ true },read:{ () -> Result<Int,DropError> in
-            probes += 1
-            return probes < 3 ? .failure(.focus) : .success(42)
-        },finish:{ result in
-            precondition((try? result.get()) == 42)
-            deliveries += 1
-        })
-        var moved = 0
-        ClickProbe.resolve(on:queue,until:.now()+1,valid:{ true },read:{ () -> Result<Int,DropError> in
-            .failure(.moved)
-        },finish:{ result in
-            guard case .failure(.moved) = result else { fatalError("Unexpected click result") }
-            moved += 1
-        })
-        var canceled = false
-        ClickProbe.resolve(on:queue,until:.now()+1,valid:{ !canceled },read:{ Result<Int,DropError>.success(42) },
-                           finish:{ _ in fatalError("Canceled click was delivered") })
-        canceled = true
-        var expired = false
-        ClickProbe.resolve(on:queue,until:.now()+0.02,valid:{ true },read:{ () -> Result<Int,DropError> in
-            Thread.sleep(forTimeInterval:0.05)
-            return .success(42)
-        },finish:{ result in
-            guard case .failure(.timeout) = result else { fatalError("Expired click was delivered") }
-            expired = true
-        })
+        var moved = 0, canceled = false, expired = false
         let scratch = NSPasteboard.withUniqueName()
         let temporary = TemporaryPasteboard(scratch)
         let item = NSPasteboardItem()
@@ -83,9 +58,50 @@ extension DropTarget {
         label.frame = NSRect(x:20,y:290,width:400,height:30)
         let fields:[NSView] = [plain,secure,rich,empty,label]
         for v in fields { w.contentView!.addSubview(v) }
+        // Focusing a text field here can open an AppKit suggestion panel
+        // above the controls we are about to hit-test.
+        w.initialFirstResponder = nil
         w.level = .floating;w.center();w.orderFrontRegardless()
-        w.makeFirstResponder(plain)
-        DispatchQueue.main.asyncAfter(deadline:.now()+0.5) {
+        w.makeFirstResponder(nil)
+        // Start deadlines after synchronous pasteboard and window setup.
+        // Waiting for the callbacks keeps the original 1 s and 20 ms checks.
+        let completed = DispatchGroup()
+        DispatchQueue.main.async {
+            completed.enter()
+            completed.enter()
+            completed.enter()
+            ClickProbe.resolve(on:queue,until:.now()+1,valid:{ true },read:{ () -> Result<Int,DropError> in
+                probes += 1
+                return probes < 3 ? .failure(.focus) : .success(42)
+            },finish:{ result in
+                precondition((try? result.get()) == 42)
+                deliveries += 1
+                completed.leave()
+            })
+            ClickProbe.resolve(on:queue,until:.now()+1,valid:{ true },read:{ () -> Result<Int,DropError> in
+                .failure(.moved)
+            },finish:{ result in
+                guard case .failure(.moved) = result else { fatalError("Unexpected click result") }
+                moved += 1
+                completed.leave()
+            })
+            ClickProbe.resolve(on:queue,until:.now()+1,valid:{ !canceled },read:{ Result<Int,DropError>.success(42) },
+                               finish:{ _ in fatalError("Canceled click was delivered") })
+            canceled = true
+            ClickProbe.resolve(on:queue,until:.now()+0.02,valid:{ true },read:{ () -> Result<Int,DropError> in
+                Thread.sleep(forTimeInterval:0.05)
+                return .success(42)
+            },finish:{ result in
+                guard case .failure(.timeout) = result else { fatalError("Expired click was delivered") }
+                expired = true
+                completed.leave()
+            })
+            completed.notify(queue:.main) {
+                DispatchQueue.main.asyncAfter(deadline:.now()+0.35) { checkEditors() }
+            }
+        }
+        DispatchQueue.main.asyncAfter(deadline:.now()+8) { fatalError("Editor checks timed out") }
+        @MainActor func checkEditors() {
             precondition(probes == 3 && deliveries == 1 && moved == 1 && expired)
             print("Transient focus, one delivery, changed target, cancellation and deadline passed")
             precondition(scratch.string(forType:.string) == nil)
@@ -93,7 +109,7 @@ extension DropTarget {
             print("Private test pasteboard: automatic timeout, original formats, empty board, new copy and overlapping pastes passed")
             let own = AXUIElementCreateApplication(getpid())
             func probe(_ view:NSView)->(CGPoint,AXUIElement)? {
-                let p = cocoaPoint(w.convertPoint(toScreen:view.convert(CGPoint(x:35,y:view.bounds.midY),to:nil)))
+                let p = cocoaPoint(w.convertPoint(toScreen:view.convert(CGPoint(x:min(355,view.bounds.width-12),y:view.bounds.midY),to:nil)))
                 // A newly opened test window can expose only its AXWindow
                 // while AppKit is still publishing child controls.
                 var item = hit(p,in:own)

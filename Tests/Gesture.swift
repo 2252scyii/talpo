@@ -23,6 +23,33 @@ extension Controller {
             precondition(!self.handle(.keyDown,e))
         }
         manualBoard = NSPasteboard.withUniqueName()
+        // Drive the same HUD and mouse-up paths used by a real long press.
+        capture = true
+        showCapture()
+        let bubble = NSApp.windows.compactMap { $0.contentView as? Bubble }.first!
+        precondition(bubble.mode == .finish && bubble.label == "Starting mic…")
+        mouse(.leftMouseUp,inside)
+        precondition(!capture && bubble.mode == .notice && bubble.label.contains("starting"))
+        capture = true
+        audioStatus = CaptureStatus(phase:.waiting,frames:1600)
+        showCapture()
+        precondition(bubble.mode == .finish && bubble.label == "Speak now…")
+        mouse(.leftMouseUp,inside)
+        precondition(!capture && bubble.mode == .notice && bubble.label.contains("silent"))
+        capture = true
+        audioStatus = CaptureStatus(phase:.listening,frames:3200,heardSignal:true)
+        showCapture()
+        precondition(bubble.mode == .record && bubble.label == "Listening…")
+        audioStatus.phase = .reconnecting
+        showCapture()
+        precondition(bubble.mode == .finish && bubble.label.contains("Reconnecting"))
+        audioStatus.phase = .listening
+        timedOut = true
+        freeze()
+        precondition(!capture && bubble.mode == .notice && bubble.label.contains("timed out"))
+        timedOut = false
+        audioStatus = CaptureStatus()
+        print("Startup, release before first frame, silent input, listening, reconnect and recognition timeout HUD passed")
         let sample = String(repeating:"Complete transcript. ",count:12)
         let other = String(repeating:"第二条记录 ✅\n",count:12)
         capture = true
