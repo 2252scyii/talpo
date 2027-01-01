@@ -14,7 +14,7 @@
 </p>
 
 <p align="center">
-  Hold the left mouse button for 1.5 seconds, then speak.<br>
+  Hold the left mouse button for 1.5 seconds. Speak when the mic is ready.<br>
   Release and your words follow the cursor. Click a text field to paste.
 </p>
 
