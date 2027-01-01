@@ -10,6 +10,11 @@
 </p>
 
 <p align="center">
+  <a href="https://github.com/2252scyii/talpo/releases/download/v1.9.5/talpo-1.9.5-apple-silicon.dmg"><img src="docs/download-mac.svg" width="248" height="46" alt="Download talpo 1.9.5 for Mac (DMG)"></a><br>
+  <sub>Apple silicon · macOS 26+ · 160 MiB · <a href="#install-the-dmg">Installation guide</a></sub>
+</p>
+
+<p align="center">
   <img src="docs/demo.gif" width="640" alt="Hold the left mouse button and say “Coffee at 3?” Release to move the transcript with the cursor, then click the message field to paste.">
 </p>
 
@@ -28,6 +33,12 @@
 ## Get started
 
 You need an Apple silicon Mac with **macOS 26 or later**. Local dictation works without an API key. The first use of a language may download speech assets.
+
+### Install the DMG
+
+[Download talpo 1.9.5](https://github.com/2252scyii/talpo/releases/download/v1.9.5/talpo-1.9.5-apple-silicon.dmg), open the DMG and drag **talpo** to **Applications**. The app is signed with Developer ID and notarized by Apple. The [release notes](https://github.com/2252scyii/talpo/releases/tag/v1.9.5) include the SHA-256 checksum.
+
+Save any History entries you need before quitting an older version. Allow **Microphone** for dictation and **Accessibility** for the gesture and text insertion. If you previously built from source, check both permissions after switching to the signed app.
 
 ### Build from source
 
