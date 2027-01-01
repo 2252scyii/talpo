@@ -12,13 +12,19 @@ The talpo menu has independent shortcuts to the missing permissions. Apple contr
 
 ## Dictate
 
-1. Hold the left mouse button still on an empty area for 1.5 seconds. A ring fills beside the pointer. Speak when it turns into a waveform. Releasing early cancels without recording. Pauses between phrases keep the microphone open.
+1. Hold the left mouse button still on an empty area for 1.5 seconds. A ring fills beside the pointer. Keep holding through **Starting mic…** and speak when you see **Speak now…** or the waveform. The waveform shows the input reaching the speech engine. Releasing before activation cancels without recording. Pauses between phrases keep the microphone open.
 2. Release to stop recording. The preview follows your pointer while transcription finishes. You can move freely or switch apps.
 3. Click the text field itself. Over a recognized text field the preview changes to “Click the field to paste”. Move away to see your words again. A click on the field collapses the preview toward the insertion point. The preview shows the end of long transcripts. The paste uses the full text.
 
 Press Esc or right-click to dismiss the preview. Clicking outside a recognized field keeps it available. The app ignores drags over 9 points before activation. The original app receives the initial press, so avoid starting on buttons.
 
 Use **Dictation Language** in the talpo menu to choose English (default), Mandarin, Japanese, Korean, Spanish, French, German, Italian or Portuguese. Your choice persists through relaunches and updates. The app interface stays in English. Allow macOS to finish any language download before recording. With microphone access alone, use the trial area in the talpo window. Closing the window keeps talpo in the menu bar. Choose **Disable** to stop listening for the gesture and **Enable** to turn it back on.
+
+### If you see no words
+
+- Check **System Settings → Sound → Input**. Select your microphone, unmute it and check that the input level moves when you speak. For a multichannel audio interface, talpo uses the strongest input in each audio buffer.
+- If **Reconnecting mic…** appears after a headset switch, keep holding until the mic is ready again. Repeat any words spoken during the interruption.
+- If audio arrived but you see no transcript, check **Dictation Language** and wait for the language model to finish downloading.
 
 ## History
 
