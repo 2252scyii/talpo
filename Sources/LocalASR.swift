@@ -6,24 +6,28 @@ final class LocalASR {
     static let shared = LocalASR()
     private let queue = DispatchQueue(label:"local.talpo.sensevoice",qos:.userInitiated)
     private var handle:UnsafeRawPointer?
+    private var activeLanguage = ""
     private let folder:URL?
     init(folder:URL? = Bundle.main.resourceURL?.appendingPathComponent("SenseVoice")) {
         self.folder = folder
     }
     deinit { talpo_close(handle) }
-    private func prepare() -> Bool {
-        if handle != nil { return true }
+    private func prepare(_ language:String) -> Bool {
+        if handle != nil && activeLanguage == language { return true }
+        talpo_close(handle)
+        handle = nil
         guard let folder else { return false }
         let model = folder.appendingPathComponent("model.int8.onnx").path
         let tokens = folder.appendingPathComponent("tokens.txt").path
         guard (try? FileManager.default.attributesOfItem(atPath:model)[.size] as? NSNumber)?.intValue == 239233841,
               FileManager.default.isReadableFile(atPath:tokens) else { return false }
-        handle = talpo_open(model,tokens,"auto")
+        handle = talpo_open(model,tokens,language)
+        activeLanguage = language
         return handle != nil
     }
-    func warm(_ completion:@escaping (Bool)->Void) {
+    func warm(language:String = "auto", _ completion:@escaping (Bool)->Void) {
         queue.async {
-            let available = self.prepare()
+            let available = self.prepare(language)
             DispatchQueue.main.async { completion(available) }
         }
     }
@@ -34,11 +38,11 @@ final class LocalASR {
         var canceled:Bool { lock.lock(); defer { lock.unlock() }; return stopped }
     }
     @discardableResult
-    func recognize(_ pcm:Data,terms:[String] = [],completion:@escaping (String?)->Void) -> Job {
+    func recognize(_ pcm:Data,language:String = "auto",terms:[String] = [],completion:@escaping (String?)->Void) -> Job {
         let job = Job()
         queue.async {
             guard !job.canceled else { return }
-            let text = self.prepare() ? self.decode(pcm,job).map { LocalSpelling.apply($0,terms:terms) } : nil
+            let text = self.prepare(language) ? self.decode(pcm,job).map { LocalSpelling.apply($0,terms:terms) } : nil
             DispatchQueue.main.async {
                 if !job.canceled { completion(text) }
             }

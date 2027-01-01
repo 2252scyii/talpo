@@ -1,6 +1,8 @@
 # talpo
 
-A hold-to-dictate menu bar app for Apple silicon Macs with macOS 26 or later.
+A hold-to-dictate menu bar app for Apple silicon and Intel Macs running macOS Ventura 13.4 or later.
+
+The Universal 2 download includes both architectures. On Intel Macs and on Apple silicon before macOS 26, the bundled SenseVoice model provides offline previews and final text in English, Mandarin, Japanese and Korean. On Apple silicon with macOS 26 or later, the release offers nine languages through Apple Speech. The menu lists the options available to you.
 
 ## Set up
 
@@ -18,7 +20,7 @@ The talpo menu has independent shortcuts to the missing permissions. Apple contr
 
 Press Esc or right-click to dismiss the preview. Clicking outside a recognized field keeps it available. The app ignores drags over 9 points before activation. The original app receives the initial press, so avoid starting on buttons.
 
-Use **Dictation Language** in the talpo menu to choose English (default), Mandarin, Japanese, Korean, Spanish, French, German, Italian or Portuguese. Your choice persists through relaunches and updates. The app interface stays in English. Allow macOS to finish any language download before recording. With microphone access alone, use the trial area in the talpo window. Closing the window keeps talpo in the menu bar. Choose **Disable** to stop listening for the gesture and **Enable** to turn it back on.
+Use **Dictation Language** in the talpo menu to choose your language. English is the default. The nine-language engine adds Spanish, French, German, Italian and Portuguese. Your choice persists through relaunches and updates. The app interface stays in English. If Apple Speech needs a language download, let it finish before recording. With microphone access alone, use the trial area in the talpo window. Closing the window keeps talpo in the menu bar. Choose **Disable** to stop listening for the gesture and **Enable** to turn it back on.
 
 ### If you see no words
 
@@ -36,7 +38,7 @@ If a paste fails, choose **Copy Transcript** in the menu bar. To copy any saved 
 
 Choose **Transcription Setting…** in the menu bar or click the sliders in the main window, then select a mode. The active mode is shown in the header. Viewing a tab alone does not change how audio is handled. Cloud API keys are kept separately in Keychain. The first real request checks each key.
 
-- **Local** uses Apple for live text. Mandarin adds an offline second pass with SenseVoiceSmall on release, run in parallel with Apple finalization. The Local settings description shows SenseVoice once ready. Recordings longer than 120 seconds, unavailable models, timeouts or empty results fall back to Apple. The other eight languages use Apple alone. Add comma-separated terms under Vocabulary to guide spelling. Exact Latin names can recover their capitalization. Longer Mandarin phrases can correct a single homophone or near match, which may occasionally change a word you intended. Remove any unwanted terms and save. Choose **Use on-device only** to disable cloud access without deleting keys.
+- **Local** keeps audio on your Mac. The four-language engine uses SenseVoice for both live previews and the final result. It updates the preview in batches and splits long holds near pauses. The nine-language engine uses Apple for live text. Mandarin adds an offline second pass with SenseVoiceSmall on release, run in parallel with Apple finalization. The Local settings description shows SenseVoice once ready. Recordings longer than 120 seconds, unavailable models, timeouts or empty results fall back to Apple. The other eight languages use Apple alone. Add comma-separated terms under Vocabulary to guide spelling. Exact Latin names can recover their capitalization. Longer Mandarin phrases can correct a single homophone or near match, which may occasionally change a word you intended. Remove any unwanted terms and save. Choose **Use on-device only** to disable cloud access without deleting keys.
 - **Qwen Live** streams audio and vocabulary to Alibaba Cloud over WebSocket and uses the live transcript directly. Enter a Beijing workspace ID, or a Beijing or Singapore Model Studio workspace base URL, and the API key for that region. Edit the example vocabulary, then choose **Save and enable**. Usage may incur charges. The app sends 16 kHz mono PCM in 100 ms frames to [Qwen Audio 3.1 ASR Flash Message](https://help.aliyun.com/zh/model-studio/qwen-asr-message-websocket-api). Automatic language detection and intermediate results are enabled. Automatic rewriting is off. If the stream fails or no final arrives within 1.5 seconds of finishing, talpo falls back to the on-device text if available. Choose a suitable backup language from the menu bar. Audio already streamed cannot be recalled by pressing Esc. Vocabulary and workspace identifiers are stored in local preferences. Do not enter secrets in your vocabulary.
 - **DeepSeek** uses the completed recording. Enter your DeepSeek API key and select **Save and enable**. The two cloud modes never run together.
 
@@ -50,7 +52,7 @@ talpo checks the field under the pointer and the actual typing focus using macOS
 
 ## Build and test
 
-Use Xcode Command Line Tools with the macOS 26 SDK. Run `bash test.sh` for local gesture and editor tests and synthetic English and Mandarin speech. The tests use example responses without contacting DeepSeek. Run `bash build.sh` to build in a fresh build directory.
+Use Xcode Command Line Tools with Swift 5.9+ and the macOS 14 SDK or newer. Building with the macOS 26 SDK enables Apple Speech on supported Macs. Earlier SDKs build the four-language engine only. Run `bash test.sh` for local gesture and editor tests and synthetic English and Mandarin speech. The tests use example responses without contacting DeepSeek. Run `bash build.sh` to build a Universal 2 app. Each rebuild verifies the new app before swapping it with the previous `build/talpo.app` on APFS. A failed build leaves the old copy in place. Use an empty output directory on volumes without atomic swap support.
 
 The first test or build fetches versioned SenseVoiceSmall int8 and sherpa-onnx assets into the adjacent talpo-assets directory, verifies file digests, and embeds the model and native runtime in the app. The distributed application needs no Python runtime or online ASR service. See [the bundled notices](../Native/Notices) for attribution and license terms.
 

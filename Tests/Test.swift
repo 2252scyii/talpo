@@ -1,5 +1,5 @@
 import AppKit
-import Speech
+import AVFoundation
 
 @main struct Test {
     @MainActor static func main() async throws {
@@ -54,7 +54,14 @@ import Speech
         if !english { try checkCapture() }
         let lang: Language = english ? .english : .mandarin
         let format = try await Voice.prepare(lang)
-        print("Testing",lang.rawValue, format)
+        print("Testing",lang.rawValue,Voice.usesAppleSpeech ? "Apple" : "SenseVoice",format)
+        if !Voice.usesAppleSpeech {
+            let cancelled = Voice(format:format,language:lang)
+            cancelled.onText = { _ in fatalError("Late preview after cancellation") }
+            cancelled.onEnd = { _ in fatalError("Late completion after cancellation") }
+            try cancelled.start(testFile:URL(fileURLWithPath:CommandLine.arguments[1]))
+            cancelled.cancel()
+        }
         let voice = Voice(format:format,language:lang)
         // Exercise both the warm hold and a cold fallback.
         if !english { voice.prewarm() }
@@ -92,7 +99,9 @@ import Speech
         for _ in 0...120 { overflow.append(buffer) }
         precondition(overflow.take() == nil)
         print("DeepSeek ASR WAV/HTTP, fixture responses, failure and overflow checks passed")
-        precondition(n > 2 && (english ? text.lowercased().contains("please put this text") : text.contains("你好") && text.contains("输入框")))
+        // The compatibility decoder batches audio into partial and final passes.
+        precondition(n >= (Voice.usesAppleSpeech ? 3 : 1))
+        precondition(english ? text.lowercased().contains("please put this text") : text.contains("你好") && text.contains("输入框"))
     }
 }
 

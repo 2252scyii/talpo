@@ -1,6 +1,8 @@
 import Foundation
 import AVFoundation
+#if TALPO_APPLE_SPEECH
 import Speech
+#endif
 import CoreAudio
 
 enum VoiceError: LocalizedError, Equatable {
@@ -112,7 +114,21 @@ enum Language: String, CaseIterable {
     case portuguese = "Portuguese"
 
     static func preferred(in defaults: UserDefaults = .standard) -> Language {
-        Language(rawValue: defaults.string(forKey: "dictation") ?? "") ?? .english
+        guard let saved = Language(rawValue:defaults.string(forKey:"dictation") ?? ""),
+              available.contains(saved) else { return .english }
+        return saved
+    }
+    static var available:[Language] {
+        Voice.usesAppleSpeech ? allCases : allCases.filter { $0.offlineCode != nil }
+    }
+    var offlineCode:String? {
+        switch self {
+        case .english: return "en"
+        case .mandarin: return "zh"
+        case .japanese: return "ja"
+        case .korean: return "ko"
+        default: return nil
+        }
     }
     var locale: Locale {
         let id: String
@@ -129,12 +145,16 @@ enum Language: String, CaseIterable {
         }
         return Locale(identifier: id)
     }
+    #if TALPO_APPLE_SPEECH
+    @available(macOS 26.0, *)
     func makeModule() -> any SpeechModule {
         if self == .mandarin {
             return SpeechTranscriber(locale: locale, preset: .progressiveTranscription)
         }
         return DictationTranscriber(locale: locale, preset: .progressiveLongDictation)
     }
+
+    #endif
 
     // Make space for the next requested model when macOS limits app reservations.
     // Prefer keeping the default language and the Mandarin second-pass workflow.
@@ -144,7 +164,207 @@ enum Language: String, CaseIterable {
     }
 }
 
+// Mic, gesture, clip and optional cloud handling are shared by both engines.
+// Only the analyzer implementation can reference types added in macOS 26.
+private protocol DictationEngine: AnyObject {
+    var onText: (String)->Void { get set }
+    var onEnd: (Error?)->Void { get set }
+    func prewarm()
+    func start(vocabulary:[String])
+    func append(_ buffer:AVAudioPCMBuffer)
+    func finish()
+    func cancel()
+}
+
 final class Voice {
+    static var usesAppleSpeech:Bool {
+        #if TALPO_APPLE_SPEECH
+        if #available(macOS 26.0, *) { return true }
+        #endif
+        return false
+    }
+
+    static func prepare(_ language: Language = .english,
+                        onDownload: @escaping @MainActor () -> Void = {}) async throws -> AVAudioFormat {
+        #if TALPO_APPLE_SPEECH
+        if #available(macOS 26.0, *) {
+            return try await AppleSpeech.prepare(language,onDownload:onDownload)
+        }
+        #endif
+        guard let code = language.offlineCode,
+              let format = AVAudioFormat(commonFormat:.pcmFormatInt16,sampleRate:16000,channels:1,interleaved:false)
+              else { throw VoiceError.missing }
+        try Task.checkCancellation()
+        let ready = await withCheckedContinuation { continuation in
+            LocalASR.shared.warm(language:code) { continuation.resume(returning:$0) }
+        }
+        try Task.checkCancellation()
+        guard ready else { throw VoiceError.missing }
+        return format
+    }
+
+    private let engine: DictationEngine
+    private let format: AVAudioFormat
+    private var mic: Microphone?
+    private var ended = false
+    var clip: Clip?
+    var realtime:Realtime?
+    var vocabulary:[String] = []
+    var onText: (String)->Void = { _ in }
+    var onEnd: (Error?)->Void = { _ in }
+    private(set) var captured = CaptureStatus()
+
+    init(format: AVAudioFormat, language: Language = .english) {
+        self.format = format
+        #if TALPO_APPLE_SPEECH
+        if #available(macOS 26.0, *) {
+            engine = AppleSpeech(format:format,language:language)
+            return
+        }
+        #endif
+        engine = OfflineSpeech(language:language.offlineCode ?? "auto")
+    }
+
+    func pollInput() -> CaptureStatus {
+        if let mic { captured = mic.poll() }
+        return captured
+    }
+    func prewarm() { if !ended { engine.prewarm() } }
+
+    func start(testFile: URL? = nil) throws {
+        engine.onText = { [weak self] text in
+            guard let self, !self.ended else { return }
+            self.onText(text)
+        }
+        engine.onEnd = { [weak self] error in
+            guard let self, !self.ended else { return }
+            self.ended = true
+            self.stopInput()
+            self.onEnd(error)
+        }
+        let receive: (AVAudioPCMBuffer)->Void = { [engine, clip, realtime] converted in
+            clip?.append(converted)
+            if let realtime, let pcm = converted.int16ChannelData?[0] {
+                realtime.append(Data(bytes:pcm,count:Int(converted.frameLength)*2))
+            }
+            engine.append(converted)
+        }
+        engine.start(vocabulary:vocabulary)
+        if let testFile {
+            let f = try AVAudioFile(forReading:testFile)
+            let c = try PCMBridge(from:f.processingFormat,to:format)
+            while f.framePosition < f.length {
+                let b = AVAudioPCMBuffer(pcmFormat:f.processingFormat,frameCapacity:1024)!
+                try f.read(into:b)
+                if let converted = try c.convert(b) { receive(converted) }
+            }
+            engine.finish()
+        } else {
+            let capture = Microphone(format:format,send:receive)
+            mic = capture
+            capture.start()
+        }
+    }
+
+    func stopInput() {
+        if let mic { captured = mic.stop() }
+        mic = nil
+        engine.finish()
+    }
+    func cancel() {
+        ended = true
+        if let mic { captured = mic.stop() }
+        mic = nil
+        engine.cancel()
+    }
+}
+
+// The CPU model works without Apple speech assets. There is at most one
+// decode in flight. New audio accumulates for the next preview, never a queue
+// of obsolete jobs. Finalize long holds in blocks split near a pause.
+private final class OfflineSpeech: DictationEngine {
+    var onText: (String)->Void = { _ in }
+    var onEnd: (Error?)->Void = { _ in }
+    private let language:String
+    private var vocabulary = [String]()
+    private var pcm = Data()
+    private var prefix = ""
+    private var lastPreview = ""
+    private var submitted = 0
+    private var finished = false
+    private var stopped = false
+    private var job:LocalASR.Job?
+
+    init(language:String) { self.language = language }
+    func prewarm() {} // The local model is loaded by Voice.prepare.
+    func start(vocabulary:[String]) { self.vocabulary = vocabulary }
+
+    // Enqueue both input and EOF in order. Never run a decoder on the tap
+    // thread or finish synchronously inside the controller's mouse-up handler.
+    func append(_ buffer:AVAudioPCMBuffer) {
+        guard let samples = buffer.int16ChannelData?[0] else { return }
+        let audio = Data(bytes:samples,count:Int(buffer.frameLength)*2)
+        DispatchQueue.main.async { [weak self] in
+            guard let self, !self.finished, !self.stopped else { return }
+            self.pcm.append(audio)
+            self.pump()
+        }
+    }
+    func finish() {
+        DispatchQueue.main.async { [weak self] in
+            guard let self, !self.finished, !self.stopped else { return }
+            self.finished = true
+            self.pump()
+        }
+    }
+    func cancel() {
+        stopped = true
+        job?.cancel()
+        job = nil
+        pcm = Data()
+    }
+
+    private func joined(_ text:String) -> String {
+        guard !text.isEmpty else { return prefix }
+        let space = !prefix.isEmpty && language == "en" ? " " : ""
+        return prefix + space + text
+    }
+    private func pump() {
+        guard !stopped, job == nil else { return }
+        if finished && submitted == pcm.count {
+            stopped = true
+            onEnd(nil)
+            return
+        }
+        let second = 32000
+        guard finished || pcm.count - submitted >= second else { return }
+        let split = pcm.count > 25 * second
+        let count = split ? pcm.withUnsafeBytes { bytes in
+            LocalASR.windows(bytes.bindMemory(to:Int16.self))[0].upperBound * 2
+        } : pcm.count
+        submitted = count
+        job = LocalASR.shared.recognize(Data(pcm.prefix(count)),language:language,terms:vocabulary) { [weak self] text in
+            guard let self, !self.stopped else { return }
+            self.job = nil
+            // A silent tail or failed final pass must not erase a useful preview.
+            let next = text.map { self.joined($0) } ?? self.lastPreview
+            if !next.isEmpty && next != self.lastPreview {
+                self.lastPreview = next
+                self.onText(next)
+            }
+            if split {
+                self.prefix = next
+                self.pcm.removeFirst(count)
+                self.submitted = 0
+            }
+            self.pump()
+        }
+    }
+}
+
+#if TALPO_APPLE_SPEECH
+@available(macOS 26.0, *)
+private final class AppleSpeech: DictationEngine {
     static func prepare(_ language: Language = .english,
                         onDownload: @escaping @MainActor () -> Void = {}) async throws -> AVAudioFormat {
         let t = language.makeModule()
@@ -168,7 +388,6 @@ final class Voice {
     }
 
     private var warmup: Task<Void,Never>?
-    private var mic: Microphone?
     func prewarm() {
         guard warmup == nil, !ended else { return }
         warmup = Task { [analyzer, format] in
@@ -183,15 +402,7 @@ final class Voice {
     private var worker: Task<Void,Never>?
     private var ended = false
     private let format: AVAudioFormat
-    var clip: Clip?
-    var realtime:Realtime?
-    var vocabulary:[String] = []
     var onText: (String)->Void = { _ in }
-    private(set) var captured = CaptureStatus()
-    func pollInput() -> CaptureStatus {
-        if let mic { captured = mic.poll() }
-        return captured
-    }
     var onEnd: (Error?)->Void = { _ in }
 
     init(format: AVAudioFormat, language: Language = .english) {
@@ -200,40 +411,16 @@ final class Voice {
         analyzer = SpeechAnalyzer(modules:[module])
         (stream,input) = AsyncStream.makeStream(of:AnalyzerInput.self)
     }
-    func start(testFile: URL? = nil) throws {
-        if let testFile {
-            let f = try AVAudioFile(forReading:testFile)
-            let c = try PCMBridge(from:f.processingFormat,to:format)
-            while f.framePosition < f.length {
-                let b = AVAudioPCMBuffer(pcmFormat:f.processingFormat,frameCapacity:1024)!
-                try f.read(into:b)
-                if let converted = try c.convert(b) {
-                        clip?.append(converted)
-                        if let realtime,let pcm = converted.int16ChannelData?[0] {
-                            realtime.append(Data(bytes:pcm,count:Int(converted.frameLength)*2))
-                        }
-                        input.yield(AnalyzerInput(buffer:converted))
-                    }
-            }
-            input.finish()
-        } else {
-            let capture = Microphone(format:format) { [input, clip, realtime] converted in
-                clip?.append(converted)
-                if let realtime,let pcm = converted.int16ChannelData?[0] {
-                    realtime.append(Data(bytes:pcm,count:Int(converted.frameLength)*2))
-                }
-                input.yield(AnalyzerInput(buffer:converted))
-            }
-            mic = capture
-            capture.start()
-        }
+    func append(_ buffer:AVAudioPCMBuffer) { input.yield(AnalyzerInput(buffer:buffer)) }
+    func finish() { input.finish() }
+    func start(vocabulary:[String]) {
         worker = Task { @MainActor [weak self, analyzer, module, stream, warmup] in
             // Input buffers can already queue while preparation completes.
             await warmup?.value
             guard !Task.isCancelled else { return }
-            if let words = self?.vocabulary, !words.isEmpty {
+            if !vocabulary.isEmpty {
                 let context = AnalysisContext()
-                context.contextualStrings = [.general:words]
+                context.contextualStrings = [.general:vocabulary]
                 try? await analyzer.setContext(context)
             }
             let reader = Task { @MainActor [weak self] in
@@ -270,22 +457,18 @@ final class Voice {
     private func complete(_ error: Error?) {
         guard !ended else { return }
         ended = true
-        stopInput()
         onEnd(error)
-    }
-    func stopInput() {
-        if let mic { captured = mic.stop() }
-        mic = nil
-        input.finish()
     }
     func cancel() {
         ended = true
-        stopInput()
+        finish()
         warmup?.cancel()
         worker?.cancel()
         Task { [analyzer] in await analyzer.cancelAndFinishNow() }
     }
 }
+
+#endif
 
 // "Listening" is a statement about what reached the recognizer. Engine.start()
 // can succeed long before the first buffer, or without any buffers at all.

@@ -1,5 +1,7 @@
 import Foundation
+#if TALPO_APPLE_SPEECH
 import Speech
+#endif
 
 @main struct LanguageTests {
     static func main() async {
@@ -9,7 +11,22 @@ import Speech
         precondition(Language.preferred(in: defaults) == .english)
         defaults.set("Unknown", forKey: "dictation")
         precondition(Language.preferred(in: defaults) == .english)
-        let all = Language.allCases
+        if !Voice.usesAppleSpeech {
+            precondition(Language.available == [.english,.mandarin,.japanese,.korean])
+            precondition(Language.available.compactMap(\.offlineCode) == ["en","zh","ja","ko"])
+            defaults.set("French",forKey:"dictation")
+            precondition(Language.preferred(in:defaults) == .english)
+            precondition(defaults.string(forKey:"dictation") == "French")
+            for language in Language.available {
+                defaults.set(language.rawValue,forKey:"dictation")
+                precondition(Language.preferred(in:defaults) == language)
+            }
+            print("Offline language menu and saved preferences passed")
+            return
+        }
+        #if TALPO_APPLE_SPEECH
+        guard #available(macOS 26.0, *) else { fatalError("Unexpected Apple speech path") }
+        let all = Language.available
         precondition(all.first == .english && Set(all.map { $0.locale.identifier }).count >= 8)
         var pinned = [Locale]()
         for language in all {
@@ -26,5 +43,6 @@ import Speech
             pinned.append(language.locale)
             precondition(pinned.count <= 5 && language.reservationToRelease(pinned, limit: 5) == nil)
         }
+        #endif
     }
 }
