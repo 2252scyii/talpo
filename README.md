@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/2252scyii/talpo/releases/download/v1.9.6/talpo-1.9.6-universal.dmg"><img src="docs/download-mac.svg" width="248" height="46" alt="Download talpo 1.9.6 for Mac (DMG)"></a><br>
+  <a href="https://github.com/2252scyii/talpo/releases/download/v1.9.7/talpo-1.9.7-universal.dmg"><img src="docs/download-mac.svg" width="248" height="46" alt="Download talpo 1.9.7 for Mac (DMG)"></a><br>
   <sub>macOS 13.4+ · Apple silicon &amp; Intel · <a href="#install-the-dmg">Installation guide</a></sub><br>
   <sub>4 offline languages on all supported Macs · 9 on Apple silicon with macOS 26+</sub>
 </p>
@@ -42,9 +42,13 @@ The Universal 2 installer runs on **macOS Ventura 13.4 or later**. Choose **Abou
 
 ### Install the DMG
 
-[Download talpo 1.9.6](https://github.com/2252scyii/talpo/releases/download/v1.9.6/talpo-1.9.6-universal.dmg), open the DMG and drag **talpo** to **Applications**. The app is signed with Developer ID and notarized by Apple. The [release notes](https://github.com/2252scyii/talpo/releases/tag/v1.9.6) include the SHA-256 checksum.
+[Download talpo 1.9.7](https://github.com/2252scyii/talpo/releases/download/v1.9.7/talpo-1.9.7-universal.dmg), open the DMG and drag **talpo** to **Applications**. The app is signed with Developer ID and notarized by Apple. The [release notes](https://github.com/2252scyii/talpo/releases/tag/v1.9.7) include the SHA-256 checksum.
 
 Save any History entries you need before quitting an older version. Allow **Microphone** for dictation and **Accessibility** for the gesture and text insertion. If you previously built from source, check both permissions after switching to the signed app.
+
+### Check for updates
+
+Choose **Check for Updates…** from the talpo menu to check now. Starting with v1.9.7, talpo also checks quietly at launch if due and every 24 hours while running. If a newer release is available, choose **Update Available (vX.Y.Z)** to open its GitHub page. You decide when to download and install it.
 
 ### Build from source
 
@@ -81,6 +85,8 @@ Some custom editors do not expose a writable field. Use **History** in the menu 
 
 ## Privacy
 
+The update check reads the [latest public release](https://api.github.com/repos/2252scyii/talpo/releases/latest) from GitHub. GitHub sees your IP address. The request contains no audio, transcripts, credentials, device ID or installed version. Version comparison happens on your Mac.
+
 | Mode | What leaves your Mac |
 | --- | --- |
 | Local (default) | Audio stays on the Mac. Depending on your Mac and OS, talpo uses Apple Speech or the bundled SenseVoice model. |
@@ -97,7 +103,7 @@ Choose **Report a Bug…** in the menu bar or open the [bug report form](https:/
 
 ## Development
 
-Run `bash test.sh` from a signed-in macOS desktop session. It exercises English and Mandarin speech with synthetic audio, local recognition, gestures, history, editor detection, clipboard restoration and animation. Cloud tests use fixtures. See [Contributing](CONTRIBUTING.md) and [Pointer feedback](REHEARSAL.md).
+Run `bash test.sh` from a signed-in macOS desktop session. It exercises English and Mandarin speech with synthetic audio, local recognition, gestures, history, editor detection, clipboard restoration, animation and update scheduling. Cloud and update tests use fixtures. See [Contributing](CONTRIBUTING.md) and [Pointer feedback](REHEARSAL.md).
 
 ## License
 
