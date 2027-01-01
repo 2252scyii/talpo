@@ -119,6 +119,8 @@ extension Controller {
                     precondition(history.entries.count == 10 && history.entries.last == "Line 4")
                     let menu = NSMenu()
                     menuNeedsUpdate(menu)
+                    let updatesRow = menu.item(withTitle: "Check for Updates…")
+                    precondition(updatesRow?.action == #selector(checkForUpdates) && updatesRow?.target === self)
                     precondition(menu.item(withTitle: "Transcription Setting…")?.action == #selector(preferences))
                     precondition(menu.item(withTitle: "Disable")?.action == #selector(toggle))
                     m.enabled = false
