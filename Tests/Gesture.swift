@@ -7,11 +7,27 @@ extension Controller {
         let pad = NSView(frame:NSRect(x:0,y:0,width:300,height:120))
         window = NSWindow(contentRect:pad.frame,styleMask:[.titled],backing:.buffered,defer:false)
         window.contentView = pad
+        // A floating window from another app can cover the center of the
+        // screen. Use an unobstructed point, keeping real hit testing active.
+        window.collectionBehavior = [.canJoinAllSpaces,.fullScreenAuxiliary]
         window.level = .floating
-        window.center()
-        window.orderFrontRegardless()
+        window.animationBehavior = .none
         m.padView = pad
-        let inside = cocoaPoint(window.convertPoint(toScreen:CGPoint(x:100,y:50)))
+        let frame = NSScreen.main!.visibleFrame
+        window.setFrameOrigin(CGPoint(x:frame.minX+32,y:frame.minY+60))
+        window.orderFrontRegardless()
+        let point = window.convertPoint(toScreen:CGPoint(x:100,y:50))
+        // WindowServer publishes the hit-test region after orderFront returns.
+        let deadline = DispatchTime.now() + 2
+        func waitForPad() {
+            if overTrial(point) { exerciseGesture(inside:cocoaPoint(point)); return }
+            precondition(DispatchTime.now() < deadline, "Test window obscured. Run on an unlocked desktop.")
+            DispatchQueue.main.asyncAfter(deadline:.now()+0.03,execute:waitForPad)
+        }
+        waitForPad()
+    }
+
+    private func exerciseGesture(inside:CGPoint) {
         let outside = CGPoint(x:inside.x+400,y:inside.y)
         func mouse(_ kind:CGEventType, _ point:CGPoint) {
             let e = CGEvent(mouseEventSource:nil,mouseType:kind,mouseCursorPosition:point,mouseButton:.left)!
@@ -111,7 +127,7 @@ extension Controller {
                     m.enabled = true
                     menuNeedsUpdate(menu)
                     let choices = menu.item(withTitle: "Dictation Language")!.submenu!.items
-                    precondition(choices.map(\.title) == Language.allCases.map(\.rawValue))
+                    precondition(choices.map(\.title) == Language.available.map(\.rawValue))
                     precondition(choices.filter { $0.state == .on }.map(\.title) == [language.rawValue])
                     guard let list = menu.item(withTitle:"History")?.submenu else { fatalError("Missing History") }
                     precondition(list.items.count == 13 && list.items[0].title.hasSuffix("…"))
