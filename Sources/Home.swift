@@ -121,8 +121,8 @@ struct Home: View {
         .background(white)
         .environment(\.locale,Locale(identifier:"en_US"))
         .tint(black)
-        .onChange(of:m.settings) { _,_ in resetFields() }
-        .onChange(of:m.editing) { _,_ in resetFields() }
+        .onChange(of:m.settings) { _ in resetFields() }
+        .onChange(of:m.editing) { _ in resetFields() }
     }
     private var main: some View {
         VStack(alignment:.leading,spacing:0) {
@@ -196,7 +196,9 @@ struct Home: View {
     }
     private var note:String {
         switch m.editing {
-        case .local: return m.localEnhanced
+        case .local:
+            if !Voice.usesAppleSpeech { return "SenseVoice dictation. Audio stays on this Mac." }
+            return m.localEnhanced
             ? "Apple live preview · SenseVoice final text. Audio stays on this Mac."
             : "Apple dictation. Audio stays on this Mac."
         case .deep: return "Preview locally. Send the recording to DeepSeek when you stop. Usage charges apply."

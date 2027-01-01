@@ -277,7 +277,7 @@ final class Controller: NSObject,NSApplicationDelegate,NSMenuDelegate {
         if !m.mic { item("Microphone Settings…",#selector(mic)) }
         if !m.access { item("Accessibility Settings…",#selector(access)) }
         let languages = NSMenu()
-        for lang in Language.allCases {
+        for lang in Language.available {
             let choice = languages.addItem(withTitle:lang.rawValue,action:#selector(chooseLanguage(_:)),keyEquivalent:"")
             choice.target = self
             choice.state = language == lang ? .on : .off
@@ -403,7 +403,7 @@ final class Controller: NSObject,NSApplicationDelegate,NSMenuDelegate {
                 m.retry = false
                 m.loaded = true
                 m.engine = "On-device dictation"
-                if language == .mandarin && audio.sampleRate == 16000 && audio.channelCount == 1 &&
+                if Voice.usesAppleSpeech && language == .mandarin && audio.sampleRate == 16000 && audio.channelCount == 1 &&
                     audio.commonFormat == .pcmFormatInt16 {
                     LocalASR.shared.warm { [weak self] loaded in
                         guard let self, self.preparation == id else { return }
@@ -414,7 +414,9 @@ final class Controller: NSObject,NSApplicationDelegate,NSMenuDelegate {
             } catch {
                 guard preparation == id else { return }
                 m.retry = true
-                m.engine = selected.rawValue + " is unavailable. Check your connection or choose another language."
+                m.engine = Voice.usesAppleSpeech
+                    ? selected.rawValue + " is unavailable. Check your connection or choose another language."
+                    : "Local model unavailable. Reinstall talpo and try again."
             }
         }
     }
@@ -605,7 +607,7 @@ final class Controller: NSObject,NSApplicationDelegate,NSMenuDelegate {
         clip = m.cloud ? Clip() : nil
         // Capture the chosen provider at press time. No local clip may be
         // repurposed for a network request, even if settings change mid-press.
-        localClip = m.provider == .local && language == .mandarin && format.sampleRate == 16000
+        localClip = Voice.usesAppleSpeech && m.provider == .local && language == .mandarin && format.sampleRate == 16000
             && format.channelCount == 1 && format.commonFormat == .pcmFormatInt16 ? Clip() : nil
         localResult = nil
         voice.clip = localClip ?? clip
@@ -759,7 +761,8 @@ final class Controller: NSObject,NSApplicationDelegate,NSMenuDelegate {
         hud.show(.finish,"Finishing…",live == nil ? value : streamingText)
         // A cold on-device model can still be preparing at release. Keep
         // the fast preview path, but allow a first result to arrive later.
-        let timeout:TimeInterval = value.isEmpty && audioStatus.heardSignal ? 10 : 2
+        // The offline engine may still be decoding a full window on an older CPU.
+        let timeout:TimeInterval = Voice.usesAppleSpeech ? (value.isEmpty && audioStatus.heardSignal ? 10 : 2) : 30
         DispatchQueue.main.asyncAfter(deadline:.now()+timeout) { [weak self] in
             guard let self, self.sequence == id, self.finishing, self.remote == nil, !self.ready else { return }
             self.timedOut = true
