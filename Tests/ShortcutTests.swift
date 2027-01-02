@@ -63,7 +63,7 @@ struct ShortcutTests {
         precondition(recorder.receive(.keyDown,key:49,flags:flags) == .waiting)
         precondition(recorder.receive(.flagsChanged,key:59,flags:.maskAlternate) == .waiting)
         precondition(recorder.receive(.keyUp,key:49,flags:[]) == .accept(chord))
-        precondition(chord.label == "⌃⌥Space")
+        precondition(chord.label == "⌃ + ⌥ + Space")
         precondition(recorder.receive(.flagsChanged,key:58,flags:.maskControl) == .waiting)
         precondition(recorder.receive(.flagsChanged,key:59,flags:[]) == .waiting)
         // An Fn flag synthesized for a cursor/function key isn't a physical Fn press.
@@ -84,7 +84,7 @@ struct ShortcutTests {
         precondition(recorder.receive(.keyDown,key:53,flags:[]) == .cancel)
         precondition(recorder.receive(.keyUp,key:49,flags:[]) == .waiting)
         precondition(recorder.receive(.flagsChanged,key:63,flags:[]) == .waiting)
-        precondition(fnA.label == "Fn A")
+        precondition(fnA.label == "🌐 + A" && !fnA.isGlobe)
         var hold = ShortcutHold()
         expect(&hold,fnA,.flagsChanged,63,.maskSecondaryFn,.none)
         expect(&hold,fnA,.keyDown,0,.maskSecondaryFn,.start,consume:true)
@@ -97,10 +97,10 @@ struct ShortcutTests {
 
     static func singleKeys() {
         let pairs:[(CGKeyCode,CGKeyCode,CGEventFlags,Int32,Int32,String)] = [
-            (55,54,.maskCommand,NX_DEVICELCMDKEYMASK,NX_DEVICERCMDKEYMASK,"Command"),
-            (56,60,.maskShift,NX_DEVICELSHIFTKEYMASK,NX_DEVICERSHIFTKEYMASK,"Shift"),
-            (58,61,.maskAlternate,NX_DEVICELALTKEYMASK,NX_DEVICERALTKEYMASK,"Option"),
-            (59,62,.maskControl,NX_DEVICELCTLKEYMASK,NX_DEVICERCTLKEYMASK,"Control")
+            (55,54,.maskCommand,NX_DEVICELCMDKEYMASK,NX_DEVICERCMDKEYMASK,"⌘"),
+            (56,60,.maskShift,NX_DEVICELSHIFTKEYMASK,NX_DEVICERSHIFTKEYMASK,"⇧"),
+            (58,61,.maskAlternate,NX_DEVICELALTKEYMASK,NX_DEVICERALTKEYMASK,"⌥"),
+            (59,62,.maskControl,NX_DEVICELCTLKEYMASK,NX_DEVICERCTLKEYMASK,"⌃")
         ]
         for (left,right,flag,l,r,name) in pairs {
             for (code,other,bit,opposite,prefix) in [(left,right,l,r,"Left "),(right,left,r,l,"Right ")] {
@@ -134,7 +134,7 @@ struct ShortcutTests {
         var recorder = ShortcutRecorder()
         precondition(recorder.receive(.flagsChanged,key:63,flags:.maskSecondaryFn) == .waiting)
         precondition(recorder.receive(.flagsChanged,key:63,flags:[]) == .accept(fn))
-        precondition(fn.label == "Fn")
+        precondition(fn.label == "🌐" && fn.isGlobe)
         var hold = ShortcutHold()
         expect(&hold,nil,.flagsChanged,63,.maskSecondaryFn,.none)
         expect(&hold,fn,.keyDown,123,.maskSecondaryFn,.none)
@@ -143,6 +143,21 @@ struct ShortcutTests {
         expect(&hold,fn,.flagsChanged,63,[],.finish)
         expect(&hold,fn,.flagsChanged,63,.maskSecondaryFn,.start)
         expect(&hold,fn,.flagsChanged,55,[.maskSecondaryFn,.maskCommand],.cancel)
+    }
+
+    static func labels() {
+        let examples:[(CGKeyCode,CGEventFlags,String)] = [
+            (17,.maskCommand,"⌘ + T"),
+            (49,.maskAlternate,"⌥ + Space"),
+            (17,[.maskAlternate,.maskControl],"⌃ + ⌥ + T"),
+            (17,[.maskCommand,.maskShift],"⇧ + ⌘ + T"),
+            (123,.maskCommand,"⌘ + ←"),
+            (117,.maskCommand,"⌘ + ⌦"),
+            (122,.maskControl,"⌃ + F1")
+        ]
+        for (key,flags,expected) in examples {
+            precondition(DictationShortcut(key:key,modifiers:flags)?.label == expected)
+        }
     }
 
     static func chords() {
@@ -205,6 +220,7 @@ struct ShortcutTests {
         preferences()
         recording()
         singleKeys()
+        labels()
         chords()
         independentTimers()
         print("Shortcut preferences, recorder, modifier sides, Fn, chord releases, repeats, recovery and independent mouse hold passed")

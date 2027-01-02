@@ -40,11 +40,11 @@ Use **Dictation Language** in the talpo menu to choose your language. English is
 
 Right-click the talpo icon in the menu bar and open **History**. Select a transcript to attach it to the pointer for a single paste. This selection leaves the clipboard alone. Each new finalized transcript is saved in memory, including a completed transcript dismissed before pasting. The list holds the 10 most recent distinct transcripts, newest first. Choose **Clear History** to remove all entries. Quitting also clears them.
 
-If a paste fails, choose **Copy Transcript** in the menu bar. To copy any saved entry directly, open **History → Copy Text** and select the entry. Click the destination and press **⌘V**. An explicit copy replaces the clipboard and dismisses any attached transcript.
+If a paste fails, choose **Copy Transcript** in the menu bar. To copy any saved entry directly, open **History → Copy Text** and select the entry. Click the destination and press **⌘ + V**. An explicit copy replaces the clipboard and dismisses any attached transcript.
 
 ## Keyboard Shortcut
 
-In **Transcription Setting…**, turn on **Keyboard Shortcut** and click **Record Shortcut…**. Press and release a single modifier such as **Right Option** or **Fn**, or use a combination such as **Control + Option + Space**. A single modifier distinguishes left from right. In a combination either side works. **Esc** cancels setup without changing the previous shortcut. Click the saved binding to record again. **Clear** removes it. Turning the switch off keeps the binding for next time.
+In **Transcription Setting…**, turn on **Keyboard Shortcut** and click **Record Shortcut…**. Press and release a single modifier such as **Right ⌥** or **🌐**, or use a combination such as **⌃ + ⌥ + Space**. A single modifier distinguishes left from right. In a combination either side works. **Esc** cancels setup without changing the previous shortcut. Click the saved binding to record again. **Clear** removes it. Turning the switch off keeps the binding for next time.
 
 Hold your shortcut anywhere to start without a countdown. The mic may still need a moment to start. Release to finish, then click a text field to paste or press **Esc** to discard. The original 1.5-second mouse gesture is always available when talpo is enabled.
 

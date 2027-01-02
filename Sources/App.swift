@@ -85,7 +85,7 @@ final class Controller: NSObject,NSApplicationDelegate,NSMenuDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         m.close = { [weak self] in self?.window.orderOut(nil) }
         m.shortcutEnabled = shortcuts.enabled
-        m.shortcutLabel = shortcuts.binding?.label ?? ""
+        m.shortcutBinding = shortcuts.binding
         m.setShortcutEnabled = { [weak self] enabled in
             self?.shortcuts.enabled = enabled
             self?.saveShortcut()
@@ -202,7 +202,7 @@ final class Controller: NSObject,NSApplicationDelegate,NSMenuDelegate {
         offerCopy = false
         m.recent = text
         m.copied = true
-        hud.toast("Copied · ⌘V to paste")
+        hud.toast("Copied · ⌘ + V to paste")
         DispatchQueue.main.asyncAfter(deadline:.now()+1.6) { [weak self] in self?.m.copied = false }
     }
     @objc private func forget() {
@@ -448,7 +448,6 @@ final class Controller: NSObject,NSApplicationDelegate,NSMenuDelegate {
         let id = UUID()
         preparation = id
         m.loaded = false
-        m.localEnhanced = false
         format = nil
         m.retry = false
         m.engine = "Preparing " + selected.rawValue + "…"
@@ -472,10 +471,7 @@ final class Controller: NSObject,NSApplicationDelegate,NSMenuDelegate {
                 m.engine = "On-device dictation"
                 if Voice.usesAppleSpeech && language == .mandarin && audio.sampleRate == 16000 && audio.channelCount == 1 &&
                     audio.commonFormat == .pcmFormatInt16 {
-                    LocalASR.shared.warm { [weak self] loaded in
-                        guard let self, self.preparation == id else { return }
-                        self.m.localEnhanced = loaded
-                    }
+                    LocalASR.shared.warm { _ in }
                 }
                 refresh()
             } catch {
@@ -505,7 +501,7 @@ final class Controller: NSObject,NSApplicationDelegate,NSMenuDelegate {
             switch self.recorder.receive(event.type,key:e.keyCode,flags:event.flags) {
             case .waiting: break
             case .cancel: self.stopRecorder()
-            case .invalid: self.m.shortcutHint = "Try ⌃⌥Space or press Esc to cancel."
+            case .invalid: self.m.shortcutHint = "Try ⌃ + ⌥ + Space. Esc to cancel."
             case .accept(let binding):
                 self.shortcuts.binding = binding
                 self.saveShortcut()
@@ -524,7 +520,7 @@ final class Controller: NSObject,NSApplicationDelegate,NSMenuDelegate {
         if shortcut.active != nil { cancel(false) }
         shortcuts.save()
         m.shortcutEnabled = shortcuts.enabled
-        m.shortcutLabel = shortcuts.binding?.label ?? ""
+        m.shortcutBinding = shortcuts.binding
         // Request flags and key-up only when there is an enabled binding.
         uninstallTap()
         refresh()

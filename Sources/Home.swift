@@ -15,7 +15,7 @@ final class Model: ObservableObject {
     @Published var access = false
     @Published var enabled = true
     @Published var shortcutEnabled = false
-    @Published var shortcutLabel = ""
+    @Published var shortcutBinding:DictationShortcut?
     @Published var recordingShortcut = false
     @Published var shortcutHint = ""
     var setShortcutEnabled: (Bool) -> Void = { _ in }
@@ -24,7 +24,6 @@ final class Model: ObservableObject {
     var clearShortcut = {}
     @Published var engine = "Preparing dictation…"
     @Published var loaded = false
-    @Published var localEnhanced = false
     @Published var retry = false
     @Published var recent = ""
     @Published var copied = false
@@ -205,13 +204,9 @@ struct Home: View {
             }
         }
     }
-    private var note:String {
+    private var cloudNote:String? {
         switch m.editing {
-        case .local:
-            if !Voice.usesAppleSpeech { return "SenseVoice dictation. Audio stays on this Mac." }
-            return m.localEnhanced
-            ? "Apple live preview · SenseVoice final text. Audio stays on this Mac."
-            : "Apple dictation. Audio stays on this Mac."
+        case .local: return nil
         case .deep: return "Preview locally. Send the recording to DeepSeek when you stop. Usage charges apply."
         case .qwen: return "Stream audio and vocabulary to Alibaba Cloud as you speak. Usage charges apply."
         }
@@ -237,8 +232,10 @@ struct Home: View {
                     }
                 }
             }.padding(3).background(black.opacity(0.075),in:RoundedRectangle(cornerRadius:9)).padding(.top,14)
-            Text(note).font(.system(size:13)).foregroundStyle(subtle)
-                .fixedSize(horizontal:false,vertical:true).lineSpacing(2).padding(.top,12)
+            if let cloudNote {
+                Text(cloudNote).font(.system(size:13)).foregroundStyle(subtle)
+                    .fixedSize(horizontal:false,vertical:true).lineSpacing(2).padding(.top,12)
+            }
             if m.editing == .qwen {
                 field("Beijing workspace ID or base URL",$host)
             }
@@ -271,10 +268,10 @@ struct Home: View {
     }
     private var shortcutHint: String {
         if !m.shortcutHint.isEmpty { return m.shortcutHint }
-        if m.recordingShortcut { return "Press Esc to cancel." }
-        if m.shortcutLabel.isEmpty { return "Try Right Option, Fn, or a key combination." }
-        if m.provider == .qwen && m.hasQwen { return "Qwen streams as soon as you press. Choose a dedicated combination." }
-        if m.shortcutLabel == "Fn" { return "In System Settings → Keyboard, set Globe to “Do Nothing”." }
+        if m.recordingShortcut { return "Esc to cancel." }
+        guard let binding = m.shortcutBinding else { return "Try Right ⌥, 🌐 or ⌃ + ⌥ + Space." }
+        if m.provider == .qwen && m.hasQwen { return "Qwen streams on press. Use a dedicated shortcut." }
+        if binding.isGlobe { return "In Keyboard settings, set 🌐 to “Do Nothing”." }
         return "Hold to speak. Release, then click to paste."
     }
     private var shortcutSettings: some View {
@@ -292,11 +289,11 @@ struct Home: View {
                             .background(black,in:RoundedRectangle(cornerRadius:9))
                         Button("Cancel",action:m.cancelShortcut).fixedSize().keyboardShortcut(.cancelAction)
                     } else {
-                        let label = m.shortcutLabel.isEmpty ? "Record Shortcut…" : m.shortcutLabel
+                        let label = m.shortcutBinding?.label ?? "Record Shortcut…"
                         action(label,m.recordShortcut,false)
                             .lineLimit(1).minimumScaleFactor(0.82)
-                            .help(m.shortcutLabel.isEmpty ? "Record shortcut" : "Change shortcut")
-                        if !m.shortcutLabel.isEmpty {
+                            .help(m.shortcutBinding == nil ? "Record shortcut" : "Change shortcut")
+                        if m.shortcutBinding != nil {
                             Button("Clear",action:m.clearShortcut).fixedSize()
                         }
                     }
