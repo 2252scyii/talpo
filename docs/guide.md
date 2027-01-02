@@ -42,6 +42,16 @@ Right-click the talpo icon in the menu bar and open **History**. Select a transc
 
 If a paste fails, choose **Copy Transcript** in the menu bar. To copy any saved entry directly, open **History → Copy Text** and select the entry. Click the destination and press **⌘V**. An explicit copy replaces the clipboard and dismisses any attached transcript.
 
+## Keyboard Shortcut
+
+In **Transcription Setting…**, turn on **Keyboard Shortcut** and click **Record Shortcut…**. Press and release a single modifier such as **Right Option** or **Fn**, or use a combination such as **Control + Option + Space**. A single modifier distinguishes left from right. In a combination either side works. **Esc** cancels setup without changing the previous shortcut. Click the saved binding to record again. **Clear** removes it. Turning the switch off keeps the binding for next time.
+
+Hold your shortcut anywhere to start without a countdown. The mic may still need a moment to start. Release to finish, then click a text field to paste or press **Esc** to discard. The original 1.5-second mouse gesture is always available when talpo is enabled.
+
+- Use a dedicated combination. A single modifier starts the mic as soon as you press it, even if you intend to use it in another shortcut. Pressing another key cancels that dictation. **Qwen Live** can already have streamed audio by then.
+- If the Globe key also opens a system feature, choose **Do Nothing** for the Globe key in **System Settings → Keyboard**, or choose another shortcut. Some combinations are reserved by macOS or other apps.
+- For global shortcuts, check **Accessibility** and **Microphone** permissions first. talpo uses the same event monitor as the mouse gesture. It does not ask for another permission.
+
 ## Transcription options
 
 Choose **Transcription Setting…** in the menu bar or click the sliders in the main window, then select a mode. The active mode is shown in the header. Viewing a tab alone does not change how audio is handled. Cloud API keys are kept separately in Keychain. The first real request checks each key.
