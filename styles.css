@@ -1,0 +1,213 @@
+:root { background: #fff; --panel: min(100%, 940px) }
+.page {
+  display: flex;
+  flex-direction: column;
+  width: min(83.33%,1200px);
+  min-height: 100vh;
+  min-height: 100svh;
+  margin-inline: auto;
+}
+header { height: clamp(64px,9.6svh,110px) }
+.brand img { width: 118px; margin-left: -2px }
+header nav { font-size: 15px; font-weight: 505; letter-spacing: -.006em }
+main {
+  margin-top: auto;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  text-align: center;
+}
+.hero { width: 100% }
+h1 {
+  color: #080808;
+  font-weight: 615;
+  font-size: clamp(48px,min(5.95vw,9.6svh),96px);
+  letter-spacing: -.026em;
+  word-spacing: .038em;
+  line-height: 1.055;
+  white-space: nowrap;
+}
+h1 span:last-child::after {
+  content: "";
+  display: inline-block;
+  width: .028em;
+  height: .9em;
+  margin-left: .077em;
+  vertical-align: -.098em;
+  background: var(--lime);
+}
+.subline { font-size: clamp(18px,1.56vw,24px); line-height: 1.32; letter-spacing: -.013em; color: #616161; margin-top: clamp(9px,1.25svh,14px) }
+.actions { justify-content: center; margin-top: clamp(17px,2.55svh,28px) }
+.download {
+  justify-content: center;
+  gap: 10px;
+  height: clamp(48px,5.8svh,54px);
+  padding-inline: 23px;
+  border-radius: 10px;
+  background: #0b0b0b;
+  color: white;
+  font-size: 16px;
+  letter-spacing: -.003em;
+  font-weight: 530;
+  transition: transform .2s, background-color .2s;
+}
+.download svg { width: 21px; transform: translateY(-1px) }
+.details, .ios, footer nav { display: flex; justify-content: center; align-items: center; white-space: nowrap }
+.dot { color: #939393; font-weight: 445 }
+.details { font-size: 13.5px; gap: 9px; color: #707070; margin-top: 9px; line-height: 1.4; font-weight: 415 }
+.showcase { width: var(--panel); margin-top: clamp(28px,4.22svh,40px) }
+.demo { --scale: 1.095; border-radius: 27px; background: #f8f8f8; border: 1px solid #eaeaea }
+.stage { height: clamp(172px,24.5svh,268px); --y: 35%; --target-y: 77.2% }
+.playback { right: 11px; top: 9px; color: #828282 }
+.playback svg { width: 17px }
+.echo {
+  position: absolute;
+  --inset: calc(50% + 172px * var(--scale));
+  width: calc(100% - var(--inset));
+  top: var(--y);
+  translate: 0 -50%;
+  stroke: #d7d7d7;
+  stroke-width: 2.6;
+  stroke-linecap: round;
+  fill: none;
+  mask-image: linear-gradient(to right,#000 0,#000 20%,transparent 97%);
+  transition: opacity .32s;
+  transform: scaleY(.8);
+}
+.echo:first-child { right: var(--inset); scale: -1 1 }
+.echo:nth-child(2) { left: var(--inset) }
+.echo-small { display: none }
+.moving .echo { opacity: .08 }
+.bubble { border-radius: 1.08em; box-shadow: 0 2px 4px rgba(17,17,17,.025), 0 6px 15px rgba(17,17,17,.06) }
+.pointer { filter: drop-shadow(0 2px 2px #0003) }
+.field {
+  width: min(77%,570px);
+  left: 50%;
+  border-radius: 19px;
+  border: 1px solid #e7e7e7;
+  box-shadow: 0 2px 4px #00000004,0 6px 12px #00000003;
+}
+.steps { justify-content: center; gap: 68px; height: clamp(53px,7svh,76px); padding-bottom: 8px }
+.steps button { position: relative; height: 44px; gap: 8px; font-size: 14px; font-weight: 475; color: #6d6d6d; transition: color .16s }
+.steps button + button::before { content: ""; position: absolute; width: 32px; height: 1px; right: calc(100% + 18px); background: #d3d3d3 }
+.steps button > span:first-child { display: block; height: 8px; width: 8px; border-radius: 50%; background: #d3d3d3; transition: background-color .25s }
+.steps [aria-pressed=true] { font-weight: 525; color: #0a0a0a }
+.steps [aria-pressed=true] span:first-child { background: var(--lime) }
+.ios {
+  width: fit-content;
+  height: 34px;
+  padding: 0 15px 0 13px;
+  margin: clamp(18px,2.67svh,24px) auto 0;
+  border: 1px solid #e5e5e5;
+  border-radius: 999px;
+  font-size: 13.5px;
+  line-height: 1;
+  color: #454545;
+  font-weight: 465;
+  gap: 7px;
+}
+.signal { width: 7px; height: 7px; background: var(--lime); border-radius: 50%; margin-right: 2px }
+/* Main and footer travel as one unit, with the spare height shared above and below. */
+footer { justify-content: center; margin: clamp(10px,2svh,18px) 0 auto }
+footer nav { color: #747474; gap: 12px; font-size: 13px }
+footer nav a { min-height: 44px }
+header nav a,footer a { transition: color .2s }
+.download:hover { background: #292929; transform: translateY(-2px) }
+.download:active { transform: scale(.976) }
+.steps button:hover, footer a:hover { color: #050505 }
+header nav a:hover { color: #686868 }
+@media (max-width:1120px) {
+  .page { width: 88% }
+  .echo { transform: scaleY(1); stroke-width: 3.3 }
+}
+@media (min-width:761px) and (max-width:900px) {
+  .demo { --scale: .98 }
+  .echo { transform: scaleY(1.2); stroke-width: 3.9 }
+}
+@media (max-height:800px) and (min-width:761px) {
+  .demo { --scale: .96 }
+  .actions { margin-top: 18px }
+  .showcase { margin-top: 4svh }
+}
+@media (min-width:761px) and (max-height:740px) {
+  .echo { transform: scaleY(.6) }
+}
+@media (max-width:760px) {
+  .page { width: min(90%,550px) }
+  header { height: clamp(54px,7.6svh,76px) }
+  .brand img { width: 101px }
+  header nav { font-size: 14px }
+  h1 { font-size: min(14vw,8.3svh,78px); line-height: 1.04; word-spacing: .014em }
+  h1 span { display: block }
+  h1 span:last-child::after { width: .036em; margin-left: .06em }
+  .subline { font-size: clamp(16px,4.55vw,20px); margin-top: 10px }
+  .actions { margin-top: clamp(14px,2.18svh,19px) }
+  .download { font-size: 15.5px; height: 49px; padding-inline: 22px }
+  .details { font-size: 12.75px; gap: 8px }
+  .showcase { margin-top: clamp(18px,3.08svh,28px) }
+  .demo {
+    --scale: .93;
+    display: grid;
+    grid-template-rows: minmax(0, 1fr) auto;
+    aspect-ratio: 4 / 3;
+    border-radius: 21px;
+  }
+  .stage { height: auto; --y: 35%; --target-y: 76%; --target-x: 54% }
+  .pointer { width: calc(37px * var(--scale)) }
+  .playback { right: 6px; top: 5px; width: 40px; height: 40px }
+  .playback svg { width: 15px }
+  .field { width: 86%; font-size: 17px; height: 51px; border-radius: 15px; padding: 0 13px 0 17px }
+  .field .send { width: 25px; height: 25px }
+  .echo { display: none }
+  .echo-small { display: block; width: 14%; transform: scaleY(1.12); stroke-width: 1.75 }
+  .echo-small.left { right: 86%; scale: -1 1 }
+  .echo-small.right { left: 86% }
+  .steps { height: 55px; gap: 0; justify-content: space-between; padding: 0 4% 9px }
+  .steps button { gap: 4px; font-size: clamp(10.5px,3.09vw,14px); letter-spacing: -.01em; white-space: nowrap }
+  .steps button + button::before { display: none }
+  .steps button > span:first-child { height: 6px; width: 6px }
+  .ios { height: 32px; padding-inline: 12px 14px; font-size: 13px; gap: 6px; margin-top: 20px }
+  footer { margin-top: 6px }
+}
+/* More vertical travel for the pointer when there is room for a square. */
+@media (max-width:465px) and (max-aspect-ratio:49/100) {
+  .demo { aspect-ratio: 1 }
+  .stage { --y: 34%; --target-y: 75%; --start-y: calc(var(--y) - var(--scale) * 62px) }
+  .steps { height: 65px; padding-bottom: 13px }
+  .field { height: 54px }
+}
+@media (min-width:466px) and (max-width:760px) {
+  .steps { justify-content: center; gap: 6% }
+  .demo { --scale: 1 }
+  .echo-small.left { right: 83% }
+  .echo-small.right { left: 83% }
+  .echo-small { width: 17% }
+  .field { width: 77%; height: 56px; font-size: 18px }
+}
+@media (max-width:365px) {
+  .demo { --scale: .80 }
+  .steps { padding-inline: 3% }
+  .steps button { gap: 3px; font-size: 3.02vw }
+}
+@media (max-height:740px) and (max-width:760px) {
+  .hero .details { margin-top: 8px }
+  .showcase { margin-top: 20px }
+  .download { height: 45px }
+  .ios { margin-top: 16px }
+  footer { margin-top: 2px }
+}
+@media (max-width:760px) and (max-height:660px) {
+  .showcase { margin-top: 17px }
+  .ios { margin-top: 14px }
+  footer { margin-top: 0 }
+}
+@media (max-width:760px) and (max-height:610px) {
+  header { height: 45px }
+  h1 { font-size: min(13.4vw,7.2svh) }
+  .subline { margin-top: 7px; font-size: 15px }
+  .actions { margin-top: 12px }
+  .field { font-size: 15px; height: 42px }
+  .steps { height: 45px; padding-bottom: 3px }
+  .ios { margin-top: 12px; height: 29px }
+}

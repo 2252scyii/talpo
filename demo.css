@@ -1,0 +1,105 @@
+:root {
+  color-scheme: light;
+  --ink: #111;
+  --lime: #a3e635;
+  --system: system-ui, -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
+  font-family: var(--system);
+  color: var(--ink);
+  -webkit-font-smoothing: antialiased;
+}
+* { box-sizing: border-box }
+body, h1, h2, p, figure { margin: 0 }
+button, a { color: inherit; font: inherit; cursor: pointer; touch-action: manipulation }
+a { text-decoration: none }
+button { background: none; padding: 0; border: 0 }
+button:focus-visible, a:focus-visible { outline: 2px solid currentColor; outline-offset: -3px }
+svg, img { display: block }
+::selection { color: #111; background: #c6fc6e }
+[hidden] { display: none !important }
+.sr-only { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden }
+header, footer, nav, a, .actions, .steps, .steps button { display: flex; align-items: center }
+header { justify-content: space-between }
+a { min-height: 40px }
+.brand img { height: auto }
+.demo { --travel: 0; --arc: 0; --scale: 1; position: relative; isolation: isolate; overflow: hidden }
+.stage {
+  position: relative;
+  overflow: hidden;
+  --x: 50%;
+  --y: 34%;
+  --target-x: 56%;
+  --target-y: 77%;
+  --tap-y: min(var(--target-y), calc(100% - 53px * var(--scale)));
+  --start-x: calc(var(--x) - var(--scale) * 153px);
+  --start-y: calc(var(--y) - var(--scale) * 49px);
+}
+.scene { position: absolute; inset: 0; pointer-events: none; user-select: none; font-family: var(--system) }
+.playback { position: absolute; z-index: 2; display: grid; place-items: center; width: 38px; height: 38px; color: #737373 }
+.playback svg { width: 18px; height: 18px; fill: currentColor }
+.playback .play, .stopped .playback .pause { display: none }
+.stopped .playback .play { display: block }
+.playback:hover { color: #111 }
+.field {
+  position: absolute;
+  top: var(--target-y);
+  display: flex;
+  align-items: center;
+  transform: translate(-50%, -50%);
+  height: calc(var(--scale) * 63px);
+  padding: 0 calc(var(--scale) * 16px) 0 calc(var(--scale) * 23px);
+  background: #fff;
+  color: #919191;
+  font-size: calc(var(--scale) * 21px);
+  letter-spacing: -.014em;
+}
+.result, .placeholder { display: flex; align-items: center; opacity: var(--text-opacity, 1) }
+.result { display: none; color: var(--ink) }
+.result::after { content: ""; height: 1.12em; width: 1.5px; margin-left: 2px; background: currentColor }
+.send { width: 1.47em; height: 1.47em; margin-left: auto; fill: #d3d3d3 }
+.pasted .placeholder { display: none }
+.pasted .result { display: flex }
+.pasted .send { fill: var(--ink) }
+.pointer {
+  position: absolute;
+  left: calc(var(--start-x) + (var(--target-x) - var(--start-x)) * var(--travel) + 4.5% * var(--arc));
+  top: calc(var(--start-y) + (var(--tap-y) - var(--start-y)) * var(--travel) - 5% * var(--arc));
+  width: calc(35px * var(--scale));
+  transform-origin: 7% 6%;
+}
+.pointer svg { width: 100% }
+.bubble {
+  position: absolute;
+  left: calc(var(--x) + (var(--target-x) + 10% - var(--x)) * var(--travel) + 4.5% * var(--arc));
+  top: calc(var(--y) + (var(--target-y) - var(--y) - 72px * var(--scale)) * var(--travel) - 4% * var(--arc));
+  translate: -50% -50%;
+  display: flex;
+  align-items: center;
+  gap: .57em;
+  padding: 0 calc(.92em - 1px);
+  height: 2.55em;
+  color: #111111;
+  background: #FFFFFF;
+  border: 1px solid rgba(17,17,17,0.10);
+  border-radius: .81em;
+  font-size: calc(24px * var(--scale));
+  line-height: 1;
+  letter-spacing: -.012em;
+  font-weight: 480;
+  white-space: nowrap;
+  transform-origin: 16% 50%;
+  transition: color .16s, background-color .16s;
+}
+.wave { display: flex; width: 1.54em; height: 1.23em; align-items: center; justify-content: space-between; transition: width .18s, margin .18s, opacity .12s }
+.wave i { width: 7.4%; height: 24%; background: #8aca14; border-radius: 4px }
+.wave i:nth-child(2) { height: 47% }
+.wave i:nth-child(3) { height: 80% }
+.wave i:nth-child(4) { height: 56% }
+.wave i:nth-child(5) { height: 100% }
+.wave i:nth-child(6) { height: 81% }
+.wave i:nth-child(7) { height: 46% }
+.wave i:nth-child(8) { height: 62% }
+.moving .wave { width: 0; opacity: 0; margin-right: -.57em }
+.click-ring { position: absolute; left: var(--target-x); top: var(--tap-y); width: 46px; height: 46px; border-radius: 50%; border: 1px solid #0004; opacity: 0; background: #0001 }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition: none !important; animation: none !important }
+}

@@ -1,0 +1,15 @@
+# Publish only the landing page and iOS information pages from this branch.
+exclude:
+  - Brand
+  - CONTRIBUTING.md
+  - Info.plist
+  - LICENSE
+  - Native
+  - README.md
+  - REHEARSAL.md
+  - Sources
+  - Tests
+  - build.sh
+  - docs
+  - local-sign.sh
+  - test.sh
