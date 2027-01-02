@@ -37,6 +37,10 @@ final class Controller: NSObject,NSApplicationDelegate,NSMenuDelegate {
     private var tapSource: CFRunLoopSource?
     private var local: Any?
     private var hold = Hold()
+    private var shortcuts = ShortcutPreferences()
+    private var shortcut = ShortcutHold()
+    private var recorder = ShortcutRecorder()
+    private var recordingMonitor: Any?
     private var armTimer: Timer?
     private var ringTimer: Timer?
     private var primed: Voice?
@@ -80,6 +84,15 @@ final class Controller: NSObject,NSApplicationDelegate,NSMenuDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         m.close = { [weak self] in self?.window.orderOut(nil) }
+        m.shortcutEnabled = shortcuts.enabled
+        m.shortcutLabel = shortcuts.binding?.label ?? ""
+        m.setShortcutEnabled = { [weak self] enabled in
+            self?.shortcuts.enabled = enabled
+            self?.saveShortcut()
+        }
+        m.recordShortcut = { [weak self] in self?.recordShortcut() }
+        m.cancelShortcut = { [weak self] in self?.stopRecorder() }
+        m.clearShortcut = { [weak self] in self?.shortcuts.binding = nil; self?.saveShortcut() }
         m.restart = { [weak self] in self?.restart() }
         m.requestMic = { [weak self] in self?.mic() }
         m.requestAccess = { [weak self] in self?.access() }
@@ -108,6 +121,8 @@ final class Controller: NSObject,NSApplicationDelegate,NSMenuDelegate {
         window.isMovableByWindowBackground = false
         window.setContentSize(host.view.fittingSize)
         window.center()
+        NotificationCenter.default.addObserver(self,selector:#selector(stopRecorder),
+            name:NSWindow.didResignKeyNotification,object:window)
         window.setFrameAutosaveName("talpoHome")
         buildAppMenu()
         prepare()
@@ -136,11 +151,17 @@ final class Controller: NSObject,NSApplicationDelegate,NSMenuDelegate {
     }
     func applicationShouldHandleReopen(_ sender:NSApplication,hasVisibleWindows flag:Bool) -> Bool { show(); return true }
     func applicationWillTerminate(_ notification:Notification) {
+        stopRecorder()
         cancel(false)
         TemporaryPasteboard.shared.restore()
         uninstallTap()
     }
-    @objc private func sleepNow() { TemporaryPasteboard.shared.restore(); cancel(false) }
+    @objc private func sleepNow() {
+        stopRecorder()
+        TemporaryPasteboard.shared.restore()
+        cancel(false)
+        shortcut = ShortcutHold()
+    }
     @objc private func show() {
         NSApp.activate(ignoringOtherApps:true)
         window.makeKeyAndOrderFront(nil)
@@ -153,7 +174,7 @@ final class Controller: NSObject,NSApplicationDelegate,NSMenuDelegate {
     }
     @objc private func toggle() {
         m.enabled.toggle()
-        if !m.enabled { cancel(false) }
+        if !m.enabled { stopRecorder(); cancel(false) }
         refresh()
         updateIcon()
     }
@@ -467,6 +488,48 @@ final class Controller: NSObject,NSApplicationDelegate,NSMenuDelegate {
         }
     }
 
+    // Only the settings window records a binding. The global tap passes through
+    // while this local monitor is active, including the currently bound shortcut.
+    private func recordShortcut() {
+        guard shortcuts.enabled, m.settings, window.isKeyWindow, recordingMonitor == nil else { return }
+        guard !capture, !pending, shortcut.active == nil else { m.shortcutHint = "Finish dictation or press Esc first."; return }
+        guard window.makeFirstResponder(nil) else { return }
+        disarm()
+        recorder = ShortcutRecorder()
+        m.shortcutHint = ""
+        m.recordingShortcut = true
+        recordingMonitor = NSEvent.addLocalMonitorForEvents(matching:[.flagsChanged,.keyDown,.keyUp]) { [weak self] e in
+            guard let self, self.m.recordingShortcut, self.m.settings, self.window.isKeyWindow,
+                  let event = e.cgEvent else { return e }
+            if e.type == .keyDown && e.isARepeat { return nil }
+            switch self.recorder.receive(event.type,key:e.keyCode,flags:event.flags) {
+            case .waiting: break
+            case .cancel: self.stopRecorder()
+            case .invalid: self.m.shortcutHint = "Try ⌃⌥Space or press Esc to cancel."
+            case .accept(let binding):
+                self.shortcuts.binding = binding
+                self.saveShortcut()
+            }
+            return e.type == .flagsChanged ? e : nil
+        }
+    }
+    @objc private func stopRecorder() {
+        if let monitor = recordingMonitor { NSEvent.removeMonitor(monitor); recordingMonitor = nil }
+        recorder = ShortcutRecorder()
+        m.recordingShortcut = false
+        m.shortcutHint = ""
+    }
+    private func saveShortcut() {
+        stopRecorder()
+        if shortcut.active != nil { cancel(false) }
+        shortcuts.save()
+        m.shortcutEnabled = shortcuts.enabled
+        m.shortcutLabel = shortcuts.binding?.label ?? ""
+        // Request flags and key-up only when there is an enabled binding.
+        uninstallTap()
+        refresh()
+    }
+
     private func refresh() {
         let auth = AVCaptureDevice.authorizationStatus(for:.audio)
         let mic = auth == .authorized
@@ -489,7 +552,8 @@ final class Controller: NSObject,NSApplicationDelegate,NSMenuDelegate {
             return
         }
         if tap == nil {
-            let kinds:[CGEventType] = [.leftMouseDown,.leftMouseUp,.leftMouseDragged,.rightMouseDown,.keyDown]
+            var kinds:[CGEventType] = [.leftMouseDown,.leftMouseUp,.leftMouseDragged,.rightMouseDown,.keyDown]
+            if shortcuts.active != nil { kinds += [.flagsChanged,.keyUp] }
             let mask = kinds.reduce(CGEventMask(0)) { $0 | (CGEventMask(1) << $1.rawValue) }
             if let t = CGEvent.tapCreate(tap:.cgSessionEventTap,place:.headInsertEventTap,options:.defaultTap,
                          eventsOfInterest:mask,callback:monitor,userInfo:Unmanaged.passUnretained(self).toOpaque()) {
@@ -518,18 +582,56 @@ final class Controller: NSObject,NSApplicationDelegate,NSMenuDelegate {
         if let tap { CGEvent.tapEnable(tap:tap,enable:false); CFMachPortInvalidate(tap) }
         if let source = tapSource { CFRunLoopRemoveSource(CFRunLoopGetMain(),source,.commonModes) }
         tap = nil; tapSource = nil
+        shortcut = ShortcutHold()
     }
 
-    // Keep this callback short. Never inspect key contents other than the Escape key code.
+    private func handleShortcut(_ kind:CGEventType,_ event:CGEvent) -> Bool {
+        let code = CGKeyCode(truncatingIfNeeded:event.getIntegerValueField(.keyboardEventKeycode))
+        let canStart = m.ready && !capture && !pending && hold.origin == nil && !swallowUntilUp &&
+            !(m.settings && window.isKeyWindow && window.firstResponder is NSTextView)
+        let result = shortcut.handle(kind,key:code,flags:event.flags,
+            repeated:kind == .keyDown && event.getIntegerValueField(.keyboardEventAutorepeat) != 0,
+            allowed:canStart ? shortcuts.active : nil)
+        switch result.action {
+        case .start:
+            // Leave the event tap before touching the audio device or the Keychain.
+            // No timer. A release, cancellation or newer session invalidates this start.
+            sequence += 1
+            let id = sequence
+            DispatchQueue.main.async { [weak self] in
+                guard let self, self.sequence == id, self.shortcut.active != nil else { return }
+                guard !self.capture, self.m.ready, let format = self.format else { self.shortcut.stop(); return }
+                self.activity = ProcessInfo.processInfo.beginActivity(options:[.userInitiatedAllowingIdleSystemSleep,.latencyCritical], reason:"Dictate with a keyboard shortcut")
+                self.beginListening(format)
+            }
+        case .finish:
+            if capture { endListening() }
+        case .cancel:
+            if capture { cancel(false) }
+        case .none: break
+        }
+        return result.consume
+    }
+
+    // Keep this callback short. Match key codes only, never typed characters.
     func handle(_ kind: CGEventType,_ event:CGEvent) -> Bool {
         if kind == .tapDisabledByTimeout || kind == .tapDisabledByUserInput {
             if let tap { CGEvent.tapEnable(tap:tap,enable:true) }
-            DispatchQueue.main.async { [weak self] in self?.cancel(false) }
+            shortcut = ShortcutHold()
+            cancel(false)
             return true
         }
         guard event.getIntegerValueField(.eventSourceUserData) != syntheticTag else { return true }
+        if m.recordingShortcut { return true }
+        if shortcuts.active != nil, kind == .flagsChanged || kind == .keyDown || kind == .keyUp {
+            if handleShortcut(kind,event) { return false }
+        }
         switch kind {
         case .leftMouseDown:
+            if let binding = shortcut.active {
+                if binding.single { cancel(false) } // ordinary Option-click / modified drag
+                return true
+            }
             if pending { cancel(false); return true }
             let plain = event.flags.intersection([.maskCommand,.maskControl,.maskAlternate,.maskShift]).isEmpty
             if capture {
@@ -557,6 +659,7 @@ final class Controller: NSObject,NSApplicationDelegate,NSMenuDelegate {
             ringTimer = ring
             RunLoop.main.add(ring,forMode:.common)
         case .leftMouseDragged:
+            if shortcut.active != nil { return true }
             if capture && released {
                 click.move(event.location)
             } else if capture || swallowUntilUp {
@@ -566,6 +669,7 @@ final class Controller: NSObject,NSApplicationDelegate,NSMenuDelegate {
                 if hold.origin == nil { disarm() }
             }
         case .leftMouseUp:
+            if shortcut.active != nil { return true }
             disarm()
             swallowUntilUp = false
             if capture && !released {
@@ -579,8 +683,8 @@ final class Controller: NSObject,NSApplicationDelegate,NSMenuDelegate {
             disarm()
             let esc = kind == .keyDown && event.getIntegerValueField(.keyboardEventKeycode) == 53
             if pending { cancel(false); return !esc }
-            if capture && (esc || kind == .rightMouseDown) {
-                let wasHolding = !released
+            if (capture || shortcut.active != nil) && (esc || kind == .rightMouseDown) {
+                let wasHolding = !released && shortcut.active == nil
                 cancel(esc)
                 swallowUntilUp = wasHolding
                 return !esc
@@ -628,7 +732,11 @@ final class Controller: NSObject,NSApplicationDelegate,NSMenuDelegate {
               m.enabled, m.mic, let format else { disarm(); return }
         if let p = CGEvent(source:nil)?.location { hold.moved(p) }
         guard hold.origin != nil else { disarm(); return }
+        beginListening(format)
+    }
+    private func beginListening(_ format:AVAudioFormat) {
         guard AVCaptureDevice.authorizationStatus(for:.audio) == .authorized else {
+            shortcut.stop()
             disarm()
             hud.toast(VoiceError.permission.localizedDescription)
             return
@@ -770,8 +878,8 @@ final class Controller: NSObject,NSApplicationDelegate,NSMenuDelegate {
         guard capture else { return }
         hud.move()
         if !released {
-            // A missed mouse-up must not keep the microphone open.
-            if now-started > 0.3 && !CGEventSource.buttonState(.hidSystemState,button:.left) {
+            // Reconcile a lost release across app switches and secure input.
+            if now-started > 0.3 && !triggerIsDown() {
                 endListening()
             } else { checkMicrophone() }
         } else if ready && !pending {
@@ -779,11 +887,20 @@ final class Controller: NSObject,NSApplicationDelegate,NSMenuDelegate {
         }
     }
 
+    private func triggerIsDown() -> Bool {
+        guard let binding = shortcut.active else {
+            return CGEventSource.buttonState(.hidSystemState,button:.left)
+        }
+        return binding.isDown(CGEventSource.flagsState(.hidSystemState),
+                              mainKeyDown:CGEventSource.keyState(.hidSystemState,key:binding.key))
+    }
+
     private func endListening() {
         guard !released else { return }
+        shortcut.stop()
         released = true
         disarm()
-        // Seal synchronously on mouse-up, before any delayed device startup
+        // Seal synchronously on release, before any delayed device startup
         // or recognition completion can observe a still-open session.
         if let session {
             session.stopInput()
@@ -1014,7 +1131,7 @@ final class Controller: NSObject,NSApplicationDelegate,NSMenuDelegate {
     }
 
     private func fail(_ message:String) {
-        let down = !released
+        let down = !released && shortcut.active == nil
         cancel(false)
         swallowUntilUp = down
         hud.toast(message)
@@ -1022,6 +1139,7 @@ final class Controller: NSObject,NSApplicationDelegate,NSMenuDelegate {
     private func cancel(_ feedback:Bool,keepExit:Bool = false) {
         sequence += 1
         capture = false; pending = false
+        shortcut.stop()
         disarm()
         swallowUntilUp = false
         released = false; value = ""; ready = false; finishing = false

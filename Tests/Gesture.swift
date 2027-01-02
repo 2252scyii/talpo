@@ -27,6 +27,89 @@ extension Controller {
         waitForPad()
     }
 
+    // All events are passed directly to the controller, never posted to the OS.
+    // Drive the press/release edges in one main-loop turn, before device startup.
+    private func exerciseShortcuts(inside:CGPoint) {
+        func key(_ type:CGEventType, _ code:CGKeyCode, _ flags:CGEventFlags = [], pass:Bool = true,
+                 repeated:Bool = false, line:UInt = #line) {
+            let e = CGEvent(keyboardEventSource:nil,virtualKey:code,keyDown:type != .keyUp)!
+            e.type = type
+            e.flags = flags
+            if repeated { e.setIntegerValueField(.keyboardEventAutorepeat,value:1) }
+            precondition(handle(type,e) == pass,line:line)
+        }
+        func mouse(_ type:CGEventType) {
+            let e = CGEvent(mouseEventSource:nil,mouseType:type,mouseCursorPosition:inside,mouseButton:.left)!
+            e.flags = []
+            e.setIntegerValueField(.mouseEventClickState,value:1)
+            precondition(handle(type,e))
+        }
+        m.access = true; m.mic = true; m.loaded = true
+        shortcuts.enabled = false
+        shortcuts.binding = DictationShortcut(key:61)
+        key(.flagsChanged,61,.maskAlternate)
+        precondition(shortcut.active == nil)
+        shortcuts.enabled = true
+        m.recordingShortcut = true
+        key(.flagsChanged,61,.maskAlternate)
+        mouse(.leftMouseDown)
+        precondition(shortcut.active == nil && hold.origin == nil)
+        m.recordingShortcut = false
+
+        mouse(.leftMouseDown)
+        key(.flagsChanged,61,.maskAlternate)
+        precondition(shortcut.active == nil && hold.origin != nil && armTimer != nil && ringTimer != nil)
+        key(.flagsChanged,61)
+        mouse(.leftMouseUp)
+        key(.flagsChanged,61,.maskAlternate)
+        precondition(shortcut.active == shortcuts.binding && armTimer == nil && ringTimer == nil)
+        key(.keyDown,53,pass:false)
+        precondition(!capture && !swallowUntilUp && shortcut.active == nil)
+        key(.flagsChanged,61)
+        key(.flagsChanged,61,.maskAlternate)
+        mouse(.leftMouseDown) // Option-click must still work.
+        precondition(shortcut.active == nil && hold.origin == nil)
+        mouse(.leftMouseUp)
+        key(.flagsChanged,61)
+
+        let mods:CGEventFlags = [.maskControl,.maskAlternate]
+        shortcuts.binding = DictationShortcut(key:49,modifiers:mods)
+        key(.keyDown,49,mods,pass:false)
+        let id = sequence
+        key(.keyDown,49,mods,pass:false,repeated:true)
+        precondition(sequence == id && shortcut.active != nil)
+        capture = true
+        value = "Coffee at three?"
+        mouse(.leftMouseUp)
+        precondition(!released && shortcut.active != nil && !finishing)
+        key(.flagsChanged,59,.maskAlternate)
+        precondition(released && finishing && shortcut.active == nil && !pending)
+        key(.keyUp,49,pass:false)
+        freeze()
+        precondition(ready && released && history.entries == ["Coffee at three?"])
+        track(cocoaPoint(inside))
+        mouse(.leftMouseDown)
+        mouse(.leftMouseUp)
+        precondition(pending)
+        key(.keyDown,53,pass:false)
+        precondition(!pending && !capture && !swallowUntilUp)
+        history.clear()
+        for _ in 0..<12 {
+            key(.keyDown,49,mods,pass:false)
+            key(.keyUp,49,mods,pass:false)
+            precondition(shortcut.active == nil && !capture)
+        }
+        key(.keyDown,49,mods,pass:false)
+        _ = handle(.tapDisabledByTimeout,CGEvent(source:nil)!)
+        precondition(shortcut.active == nil && !capture)
+        key(.keyDown,49,mods,pass:false)
+        sleepNow()
+        precondition(shortcut.active == nil && !capture && clock == nil && activity == nil)
+        m.access = false; m.mic = false; m.loaded = false
+        shortcuts.enabled = false
+        print("Controller shortcut dispatch, recorder exclusion, mouse arbitration, release, paste, Esc, rapid taps and interruption passed")
+    }
+
     private func exerciseGesture(inside:CGPoint) {
         let outside = CGPoint(x:inside.x+400,y:inside.y)
         func mouse(_ kind:CGEventType, _ point:CGPoint) {
@@ -39,6 +122,7 @@ extension Controller {
             precondition(!self.handle(.keyDown,e))
         }
         manualBoard = NSPasteboard.withUniqueName()
+        exerciseShortcuts(inside:inside)
         // Drive the same HUD and mouse-up paths used by a real long press.
         capture = true
         showCapture()

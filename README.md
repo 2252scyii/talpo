@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/2252scyii/talpo/releases/download/v1.9.7/talpo-1.9.7-universal.dmg"><img src="docs/download-mac.svg" width="248" height="46" alt="Download talpo 1.9.7 for Mac (DMG)"></a><br>
+  <a href="https://github.com/2252scyii/talpo/releases/download/v1.9.8/talpo-1.9.8-universal.dmg"><img src="docs/download-mac.svg" width="248" height="46" alt="Download talpo 1.9.8 for Mac (DMG)"></a><br>
   <sub>macOS 13.4+ · Apple silicon &amp; Intel · <a href="#install-the-dmg">Installation guide</a></sub><br>
   <sub>4 offline languages on all supported Macs · 9 on Apple silicon with macOS 26+</sub>
 </p>
@@ -42,7 +42,7 @@ The Universal 2 installer runs on **macOS Ventura 13.4 or later**. Choose **Abou
 
 ### Install the DMG
 
-[Download talpo 1.9.7](https://github.com/2252scyii/talpo/releases/download/v1.9.7/talpo-1.9.7-universal.dmg), open the DMG and drag **talpo** to **Applications**. The app is signed with Developer ID and notarized by Apple. The [release notes](https://github.com/2252scyii/talpo/releases/tag/v1.9.7) include the SHA-256 checksum.
+[Download talpo 1.9.8](https://github.com/2252scyii/talpo/releases/download/v1.9.8/talpo-1.9.8-universal.dmg), open the DMG and drag **talpo** to **Applications**. The app is signed with Developer ID and notarized by Apple. The [release notes](https://github.com/2252scyii/talpo/releases/tag/v1.9.8) include the SHA-256 checksum.
 
 Save any History entries you need before quitting an older version. Allow **Microphone** for dictation and **Accessibility** for the gesture and text insertion. If you previously built from source, check both permissions after switching to the signed app.
 
@@ -83,7 +83,15 @@ Select one language at a time in **Dictation Language**. The menu shows the lang
 
 Some custom editors do not expose a writable field. Use **History** in the menu bar to recall the last ten distinct transcripts. For manual paste, open **History → Copy Text**, choose a transcript and press **⌘V** in the editor. This replaces the clipboard. History clears when you quit.
 
+### Prefer the trackpad?
+
+Open **Transcription Setting…** from the menu bar. Turn on **Keyboard Shortcut**, click **Record Shortcut…** and press and release **Right Option**, **Fn** or a combination such as **⌃⌥Space**. Click the binding to change it, **Clear** to remove it or **Esc** to cancel recording a shortcut.
+
+Hold the shortcut to start dictation immediately, without the mouse countdown. Speak when the mic is ready. Release, move the preview and click a text field to paste. **Esc** cancels. The shortcut is off by default. The 1.5-second mouse gesture works either way. See the [shortcut guide](docs/guide.md#keyboard-shortcut) for conflicts and Fn settings.
+
 ## Privacy
+
+Shortcut matching uses the existing Accessibility permission. Only the selected key code, modifier flags and on/off setting are saved locally. The matcher never reads typed text.
 
 The update check reads the [latest public release](https://api.github.com/repos/2252scyii/talpo/releases/latest) from GitHub. GitHub sees your IP address. The request contains no audio, transcripts, credentials, device ID or installed version. Version comparison happens on your Mac.
 
@@ -91,7 +99,7 @@ The update check reads the [latest public release](https://api.github.com/repos/
 | --- | --- |
 | Local (default) | Audio stays on the Mac. Depending on your Mac and OS, talpo uses Apple Speech or the bundled SenseVoice model. |
 | Qwen Live | Sends audio and vocabulary to the selected cloud workspace as you speak. |
-| DeepSeek | Sends a completed recording after you release the mouse. |
+| DeepSeek | Sends a completed recording after you release the mouse or shortcut. |
 
 Cloud modes require your own API key, stored in macOS Keychain. Provider fees may apply. Canceling cannot retract data already sent. See the [transcription guide](docs/guide.md#transcription-options) for limitations and fallback behavior.
 
@@ -103,7 +111,7 @@ Choose **Report a Bug…** in the menu bar or open the [bug report form](https:/
 
 ## Development
 
-Run `bash test.sh` from a signed-in macOS desktop session. It exercises English and Mandarin speech with synthetic audio, local recognition, gestures, history, editor detection, clipboard restoration, animation and update scheduling. Cloud and update tests use fixtures. See [Contributing](CONTRIBUTING.md) and [Pointer feedback](REHEARSAL.md).
+Run `bash test.sh` from a signed-in macOS desktop session. It exercises English and Mandarin speech with synthetic audio, local recognition, keyboard and mouse gestures, history, editor detection, clipboard restoration, animation and update scheduling. Cloud and update tests use fixtures. See [Contributing](CONTRIBUTING.md) and [Pointer feedback](REHEARSAL.md).
 
 ## License
 
