@@ -14,6 +14,14 @@ final class Model: ObservableObject {
     var restart = {}
     @Published var access = false
     @Published var enabled = true
+    @Published var shortcutEnabled = false
+    @Published var shortcutLabel = ""
+    @Published var recordingShortcut = false
+    @Published var shortcutHint = ""
+    var setShortcutEnabled: (Bool) -> Void = { _ in }
+    var recordShortcut = {}
+    var cancelShortcut = {}
+    var clearShortcut = {}
     @Published var engine = "Preparing dictation…"
     @Published var loaded = false
     @Published var localEnhanced = false
@@ -121,7 +129,10 @@ struct Home: View {
         .background(white)
         .environment(\.locale,Locale(identifier:"en_US"))
         .tint(black)
-        .onChange(of:m.settings) { _ in resetFields() }
+        .onChange(of:m.settings) { active in
+            if !active && m.recordingShortcut { m.cancelShortcut() }
+            resetFields()
+        }
         .onChange(of:m.editing) { _ in resetFields() }
     }
     private var main: some View {
@@ -211,7 +222,7 @@ struct Home: View {
                 Button { m.settings = false } label: {
                     Image(systemName:"chevron.left").font(.system(size:14,weight:.semibold))
                         .frame(width:20,height:24).contentShape(Rectangle())
-                }.help("Back").keyboardShortcut(.cancelAction)
+                }.help("Back").keyboardShortcut(m.recordingShortcut ? nil : .cancelAction)
                 Text("Transcription Setting").font(.system(size:15,weight:.semibold)).lineLimit(1).minimumScaleFactor(0.88)
                 Spacer()
                 Text(m.provider.rawValue + " active").font(.system(size:11)).foregroundStyle(subtle).fixedSize()
@@ -234,6 +245,7 @@ struct Home: View {
             if m.editing != .local {
                 SecureField(m.hasKey ? "Key saved · Enter to replace" : (m.editing == .qwen ? "Alibaba Cloud API key" : "DeepSeek API key"),text:$key)
                     .textFieldStyle(.plain).font(.system(size:13))
+                    .disabled(m.recordingShortcut)
                     .padding(.horizontal,11).frame(height:36)
                     .background(black.opacity(0.06),in:RoundedRectangle(cornerRadius:9)).padding(.top,9)
             }
@@ -252,8 +264,53 @@ struct Home: View {
                 action(m.editing == .local ? (m.provider == .local ? "Save" : "Use on-device only") : "Save and enable", {
                     if m.store(key,host:host,terms:terms) { m.settings = false }
                 },true)
-            }.padding(.top,14)
+            }.padding(.top,14).disabled(m.recordingShortcut)
+            Divider().padding(.vertical,13)
+            shortcutSettings
         }.onAppear { resetFields() }
+    }
+    private var shortcutHint: String {
+        if !m.shortcutHint.isEmpty { return m.shortcutHint }
+        if m.recordingShortcut { return "Press Esc to cancel." }
+        if m.shortcutLabel.isEmpty { return "Try Right Option, Fn, or a key combination." }
+        if m.provider == .qwen && m.hasQwen { return "Qwen streams as soon as you press. Choose a dedicated combination." }
+        if m.shortcutLabel == "Fn" { return "In System Settings → Keyboard, set Globe to “Do Nothing”." }
+        return "Hold to speak. Release, then click to paste."
+    }
+    private var shortcutSettings: some View {
+        VStack(alignment:.leading,spacing:8) {
+            Toggle(isOn:Binding(get:{ m.shortcutEnabled },set:m.setShortcutEnabled)) {
+                Text("Keyboard Shortcut").font(.system(size:13,weight:.medium))
+                    .frame(maxWidth:.infinity,alignment:.leading)
+            }.toggleStyle(.switch).controlSize(.small)
+            if m.shortcutEnabled {
+                HStack(spacing:12) {
+                    if m.recordingShortcut {
+                        Text("Press a shortcut…").font(.system(size:13,weight:.medium))
+                            .foregroundStyle(white)
+                            .frame(maxWidth:.infinity).frame(height:36)
+                            .background(black,in:RoundedRectangle(cornerRadius:9))
+                        Button("Cancel",action:m.cancelShortcut).fixedSize().keyboardShortcut(.cancelAction)
+                    } else {
+                        let label = m.shortcutLabel.isEmpty ? "Record Shortcut…" : m.shortcutLabel
+                        action(label,m.recordShortcut,false)
+                            .lineLimit(1).minimumScaleFactor(0.82)
+                            .help(m.shortcutLabel.isEmpty ? "Record shortcut" : "Change shortcut")
+                        if !m.shortcutLabel.isEmpty {
+                            Button("Clear",action:m.clearShortcut).fixedSize()
+                        }
+                    }
+                }.font(.system(size:13))
+                if m.access || m.recordingShortcut || !m.shortcutHint.isEmpty {
+                    Text(shortcutHint).font(.system(size:12)).foregroundStyle(subtle)
+                        .fixedSize(horizontal:false,vertical:true)
+                }
+                if !m.access && !m.recordingShortcut {
+                    Button("Allow talpo in Accessibility ↗",action:m.requestAccess)
+                        .font(.system(size:12,weight:.medium))
+                }
+            }
+        }
     }
     private func resetFields() {
         key = ""
@@ -262,6 +319,7 @@ struct Home: View {
     }
     private func field(_ label:String,_ value:Binding<String>)->some View {
         TextField(label,text:value).textFieldStyle(.plain).font(.system(size:13)).autocorrectionDisabled()
+            .disabled(m.recordingShortcut)
             .padding(.horizontal,11).frame(height:36)
             .background(black.opacity(0.06),in:RoundedRectangle(cornerRadius:9)).padding(.top,9)
     }
