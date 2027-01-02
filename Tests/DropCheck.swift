@@ -1,15 +1,54 @@
 import AppKit
 
 extension DropTarget {
+    static func checkWebApps() {
+        precondition(webApps == [
+            "com.bytedance.macos.feishu","com.larksuite.lark.mac","com.openai.codex","com.openai.chat","com.google.Chrome",
+            "com.tinyspeck.slackmacgap","com.hnc.Discord","notion.id","com.todesktop.230313mzl4w4u92",
+            "com.microsoft.VSCode","company.thebrowser.Browser","com.anthropic.claudefordesktop","md.obsidian","com.linear"
+        ])
+    }
+
     func acceptsTestFocus(_ node:AXUIElement?,bundle:String)->Bool {
         resolveFocus(node,bundle:bundle) != nil
     }
+}
+
+private final class TestLaunch:NSRunningApplication, @unchecked Sendable {
+    let id:pid_t
+    var exited = false
+    init(_ id:pid_t) { self.id = id; super.init() }
+    override var processIdentifier:pid_t { id }
+    override var isTerminated:Bool { exited }
+    override func isEqual(_ object:Any?)->Bool { self === object as AnyObject }
+}
+
+private func checkManualAccessibility() {
+    let attempts = ManualAccessibilityAttempts()
+    let first = TestLaunch(41), other = TestLaunch(42)
+    let claimed = DispatchSemaphore(value:0)
+    DispatchQueue.concurrentPerform(iterations:128) { _ in
+        if attempts.claim(first) { claimed.signal() }
+    }
+    precondition(claimed.wait(timeout:.now()) == .success)
+    precondition(claimed.wait(timeout:.now()) == .timedOut)
+    precondition(attempts.claim(other) && !attempts.claim(first))
+    let reused = TestLaunch(41)
+    precondition(attempts.claim(reused)) // Even before the old exit is observed.
+    first.exited = true
+    precondition(!attempts.claim(first) && !attempts.claim(reused))
+    other.exited = true
+    precondition(!attempts.claim(other) && attempts.claim(TestLaunch(42)))
+    precondition(!attempts.claim(TestLaunch(-1)))
 }
 
 @main struct DropCheck {
     @MainActor static func main() {
         let app = NSApplication.shared
         app.setActivationPolicy(.accessory)
+        DropTarget.checkWebApps()
+        checkManualAccessibility()
+        print("14 web apps, concurrent manual accessibility, exit and PID reuse passed")
         let queue = DispatchQueue(label:"test.click")
         var probes = 0, deliveries = 0
         var moved = 0, canceled = false, expired = false

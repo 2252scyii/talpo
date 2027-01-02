@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/2252scyii/talpo/releases/download/v1.9.8/talpo-1.9.8-universal.dmg"><img src="docs/download-mac.svg" width="248" height="46" alt="Download talpo 1.9.8 for Mac (DMG)"></a><br>
+  <a href="https://github.com/2252scyii/talpo/releases/download/v1.9.9/talpo-1.9.9-universal.dmg"><img src="docs/download-mac.svg" width="248" height="46" alt="Download talpo 1.9.9 for Mac (DMG)"></a><br>
   <sub>macOS 13.4+ · Apple silicon &amp; Intel · <a href="#install-the-dmg">Installation guide</a></sub><br>
   <sub>4 offline languages on all supported Macs · 9 on Apple silicon with macOS 26+</sub>
 </p>
@@ -42,7 +42,7 @@ The Universal 2 installer runs on **macOS Ventura 13.4 or later**. Choose **Abou
 
 ### Install the DMG
 
-[Download talpo 1.9.8](https://github.com/2252scyii/talpo/releases/download/v1.9.8/talpo-1.9.8-universal.dmg), open the DMG and drag **talpo** to **Applications**. The app is signed with Developer ID and notarized by Apple. The [release notes](https://github.com/2252scyii/talpo/releases/tag/v1.9.8) include the SHA-256 checksum.
+[Download talpo 1.9.9](https://github.com/2252scyii/talpo/releases/download/v1.9.9/talpo-1.9.9-universal.dmg), open the DMG and drag **talpo** to **Applications**. The app is signed with Developer ID and notarized by Apple. The [release notes](https://github.com/2252scyii/talpo/releases/tag/v1.9.9) include the SHA-256 checksum.
 
 Save any History entries you need before quitting an older version. Allow **Microphone** for dictation and **Accessibility** for the gesture and text insertion. If you previously built from source, check both permissions after switching to the signed app.
 

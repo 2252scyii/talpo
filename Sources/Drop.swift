@@ -185,6 +185,22 @@ enum ClickProbe {
     }
 }
 
+private final class ManualAccessibilityAttempts {
+    private let lock = NSLock()
+    private var attempts = [pid_t:NSRunningApplication]()
+
+    func claim(_ app:NSRunningApplication)->Bool {
+        lock.withLock {
+            let id = app.processIdentifier
+            // Compare running instances too: a new launch can reuse the PID.
+            guard id > 0, !app.isTerminated, attempts[id] != app else { return false }
+            attempts = attempts.filter { !$0.value.isTerminated }
+            attempts[id] = app
+            return true
+        }
+    }
+}
+
 struct DropTarget {
     let point:CGPoint
     let process:pid_t
@@ -192,8 +208,11 @@ struct DropTarget {
     let bounds:CGRect?
     let window:AXUIElement?
     private static let webApps:Set<String> = [
-        "com.bytedance.macos.feishu","com.larksuite.lark.mac","com.openai.codex","com.openai.chat","com.google.Chrome"
+        "com.bytedance.macos.feishu","com.larksuite.lark.mac","com.openai.codex","com.openai.chat","com.google.Chrome",
+        "com.tinyspeck.slackmacgap","com.hnc.Discord","notion.id","com.todesktop.230313mzl4w4u92",
+        "com.microsoft.VSCode","company.thebrowser.Browser","com.anthropic.claudefordesktop","md.obsidian","com.linear"
     ]
+    private static let manualAttempts = ManualAccessibilityAttempts()
     private var web:Bool {
         Self.webApps.contains(NSRunningApplication(processIdentifier:process)?.bundleIdentifier ?? "")
     }
@@ -202,13 +221,15 @@ struct DropTarget {
         let system = AXUIElementCreateSystemWide()
         AXUIElementSetMessagingTimeout(system,0.20)
         guard let node = hit(p,in:system) else { return }
-        let id = pid(node)
-        guard id > 0,id != getpid(),let bundle = NSRunningApplication(processIdentifier:id)?.bundleIdentifier,
-              webApps.contains(bundle) else { return }
-        prepareWebEditor(process:id,bundle:bundle)
+        prepareWebEditor(process:pid(node))
     }
 
-    static func prepareWebEditor(process id:pid_t,bundle:String) {
+    static func prepareWebEditor(process id:pid_t,bundle expected:String? = nil) {
+        guard id > 0, id != getpid(), let running = NSRunningApplication(processIdentifier:id),
+              let bundle = running.bundleIdentifier, expected == nil || expected == bundle,
+              webApps.contains(bundle), !running.isTerminated else { return }
+        let first = manualAttempts.claim(running)
+        guard first || bundle == "com.openai.codex" else { return }
         let app = AXUIElementCreateApplication(id)
         AXUIElementSetMessagingTimeout(app,0.12)
         // Codex can expose just its full-window scroll view until the
@@ -217,7 +238,7 @@ struct DropTarget {
         if bundle == "com.openai.codex", attr(app,"AXEnhancedUserInterface") as? Bool == false {
             _ = AXUIElementSetAttributeValue(app,"AXEnhancedUserInterface" as CFString,kCFBooleanTrue)
         }
-        if attr(app,"AXManualAccessibility") as? Bool != true {
+        if first, attr(app,"AXManualAccessibility") as? Bool != true {
             _ = AXUIElementSetAttributeValue(app,"AXManualAccessibility" as CFString,kCFBooleanTrue)
         }
     }
